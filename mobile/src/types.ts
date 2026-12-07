@@ -14,6 +14,9 @@ export type Entry = {
   carbs: number;
   fat: number;
   exercises: number;
+  nutrientData?: Record<string, number>;
+  foodSource?: string;
+  foodFdcId?: number;
 };
 
 export type NewEntry = Omit<Entry, "id">;
@@ -32,6 +35,9 @@ export type TrainingEntryRow = {
   carbs: number | string;
   fat: number | string;
   exercises: number;
+  nutrient_data?: Record<string, number> | null;
+  food_source?: string | null;
+  food_fdc_id?: number | null;
 };
 
 export function rowToEntry(row: TrainingEntryRow): Entry {
@@ -49,6 +55,9 @@ export function rowToEntry(row: TrainingEntryRow): Entry {
     carbs: Number(row.carbs) || 0,
     fat: Number(row.fat) || 0,
     exercises: Number(row.exercises) || 0,
+    nutrientData: row.nutrient_data ?? {},
+    foodSource: row.food_source ?? undefined,
+    foodFdcId: row.food_fdc_id ?? undefined,
   };
 }
 
@@ -67,5 +76,8 @@ export function entryToRow(entry: NewEntry, userId: string) {
     carbs: entry.carbs,
     fat: entry.fat,
     exercises: entry.exercises,
+    nutrient_data: entry.nutrientData ?? {},
+    food_source: entry.foodSource ?? null,
+    food_fdc_id: entry.foodFdcId ?? null,
   };
 }
