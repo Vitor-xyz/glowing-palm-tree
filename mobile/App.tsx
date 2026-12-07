@@ -198,6 +198,7 @@ function App() {
   }
 
   async function submitAccount() {
+    if (accountMode === "signup" && (accountUsername.trim().length < 2 || accountUsername.trim().length > 24)) { Alert.alert("Choose a username", "Use between 2 and 24 characters."); return; }
     const ok = accountMode === "signin"
       ? await signIn(email.trim(), password)
       : await signUp(email.trim(), password, accountUsername.trim());
@@ -365,7 +366,7 @@ function App() {
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
             <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
-            {accountMode === "signup" && <Field label="USERNAME" value={accountUsername} onChangeText={setAccountUsername} placeholder="Choose a username" autoCapitalize="none" />}
+            {accountMode === "signup" && <><Field label="USERNAME" value={accountUsername} onChangeText={setAccountUsername} placeholder="Choose a username" autoCapitalize="none" /><Text style={styles.helper}>You can add a profile picture later; it’s optional.</Text></>}
             {!!message && <Text style={styles.errorText}>{message}</Text>}
             <Text style={styles.helper}>Use the same account on your phone and PC.</Text>
             <Pressable style={styles.saveButton} onPress={() => void submitAccount()}><Text style={styles.saveText}>{accountMode === "signin" ? "Sign in" : "Create account"}</Text></Pressable>
