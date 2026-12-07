@@ -1,4 +1,4 @@
-# Training Hub
+# Glowing Palm Tree
 
 A TypeScript app for bringing endurance workouts, strength training, and nutrition into one daily log.
 
