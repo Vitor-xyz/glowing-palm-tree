@@ -1,11 +1,11 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
   CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
   Search, Settings, Trash2, Utensils, X
 } from "lucide-react";
 import { useTrainingData } from "./hooks/useTrainingData";
-import { isSupabaseConfigured } from "./lib/supabase";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import type { Entry, EntryKind } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 
@@ -42,6 +42,11 @@ function App() {
   const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
   const [accountEmail, setAccountEmail] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
+  const [profileUsername, setProfileUsername] = useState("");
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profileMessage, setProfileMessage] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
@@ -61,6 +66,21 @@ function App() {
   const [foodSearchLoading, setFoodSearchLoading] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
   const [foodServings, setFoodServings] = useState("1");
+
+  const displayedName = profileUsername.trim() || user?.email?.split("@")[0] || "Athlete";
+
+  useEffect(() => {
+    let active = true;
+    if (!user) { setProfileUsername(""); setProfileAvatarUrl(""); return () => { active = false; }; }
+    const storedName = user.user_metadata?.username;
+    setProfileUsername(typeof storedName === "string" ? storedName : user.email?.split("@")[0] ?? "Athlete");
+    const avatarPath = user.user_metadata?.avatar_path;
+    if (!supabase || typeof avatarPath !== "string" || !avatarPath) { setProfileAvatarUrl(""); return () => { active = false; }; }
+    void supabase.storage.from("avatars").createSignedUrl(avatarPath, 3600).then(({ data, error }) => {
+      if (active) setProfileAvatarUrl(error ? "" : data.signedUrl);
+    });
+    return () => { active = false; };
+  }, [user?.id, user?.user_metadata?.username, user?.user_metadata?.avatar_path]);
 
   const selectedEntries = useMemo(
     () => entries.filter((entry) => entry.date === selectedDate),
@@ -170,6 +190,36 @@ function App() {
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The entry could not be deleted.");
     }
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !supabase) return;
+    const username = profileUsername.trim();
+    if (username.length < 2 || username.length > 24) { setProfileMessage("Choose a username between 2 and 24 characters."); return; }
+    let avatarPath = typeof user.user_metadata?.avatar_path === "string" ? user.user_metadata.avatar_path : null;
+    setProfileSaving(true); setProfileMessage("");
+    try {
+      if (profileFile) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(profileFile.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
+        if (profileFile.size > 5 * 1024 * 1024) throw new Error("Choose an image smaller than 5 MB.");
+        const extension = profileFile.type === "image/jpeg" ? "jpg" : profileFile.type.split("/")[1];
+        const nextPath = user.id + "/avatar." + extension;
+        const { error: uploadError } = await supabase.storage.from("avatars").upload(nextPath, profileFile, { upsert: true, contentType: profileFile.type });
+        if (uploadError) throw new Error(uploadError.message);
+        avatarPath = nextPath;
+      }
+      const { data, error } = await supabase.auth.updateUser({ data: { ...user.user_metadata, username, avatar_path: avatarPath } });
+      if (error) throw new Error(error.message);
+      setProfileUsername(username); setProfileFile(null);
+      if (avatarPath) {
+        const { data: signed, error: signedError } = await supabase.storage.from("avatars").createSignedUrl(avatarPath, 3600);
+        setProfileAvatarUrl(signedError ? "" : signed.signedUrl);
+      } else setProfileAvatarUrl("");
+      setProfileMessage("Profile saved.");
+    } catch (error) {
+      setProfileMessage(error instanceof Error ? error.message : "Could not save your profile.");
+    } finally { setProfileSaving(false); }
   }
 
   async function submitAccount(event: FormEvent<HTMLFormElement>) {
@@ -397,7 +447,7 @@ function App() {
             <strong>Local mode is active</strong>
             <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
           </div> : user ? <div className="setup-notice">
-            <strong>Signed in</strong><p>{user.email}</p><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
+            <strong>Signed in as {displayedName}</strong><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
             <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
