@@ -33,7 +33,7 @@ function prettyDate(date: string) {
 }
 
 function App() {
-  const { entries, user, authReady, loadingEntries, message, setMessage, signIn, signUp, signOut, addEntry, deleteEntry } = useTrainingData();
+  const { entries, user, authReady, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
@@ -133,6 +133,14 @@ function App() {
       ? await signIn(accountEmail.trim(), accountPassword)
       : await signUp(accountEmail.trim(), accountPassword);
     if (success && accountMode === "signin") setShowAccount(false);
+  }
+
+  async function importLocalData() {
+    try {
+      await importLocalEntries();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not import local entries.");
+    }
   }
 
   function moveDate(days: number) {
@@ -333,7 +341,9 @@ function App() {
             <strong>Local mode is active</strong>
             <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
           </div> : user ? <div className="setup-notice">
-            <strong>Signed in</strong><p>{user.email}</p><p>Your entries are loading from your shared account. Local browser entries are kept on this device.</p>
+            <strong>Signed in</strong><p>{user.email}</p><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
+            {message && <p className="inline-message">{message}</p>}
+            {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
             <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
