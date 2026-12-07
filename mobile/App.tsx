@@ -316,7 +316,7 @@ function App() {
                   <TextInput style={[styles.input, styles.foodSearchInput]} value={foodQuery} onChangeText={setFoodQuery} placeholder="Search foods, e.g. oats" placeholderTextColor="#a1aaa4" onSubmitEditing={() => void searchFoodDatabase()} />
                   <Pressable style={styles.foodSearchButton} disabled={foodSearchLoading} onPress={() => void searchFoodDatabase()}><Text style={styles.foodSearchButtonText}>{foodSearchLoading ? "…" : "Search"}</Text></Pressable>
                 </View>
-                {foodResults.map((food) => <Pressable key={food.fdcId} style={styles.foodResult} onPress={() => void chooseFood(food)}><Text style={styles.foodResultTitle}>{food.description}</Text><Text style={styles.foodResultMeta}>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</Text></Pressable>)}
+                {foodResults.map((food) => <Pressable key={food.fdcId} style={styles.foodResult} onPress={() => void chooseFood(food)}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{food.description}</Text><Text style={styles.foodResultMeta}>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</Text></View><Text style={styles.foodCalories}>{food.caloriesPer100g == null ? "—" : Math.round(food.caloriesPer100g)} kcal/100 g</Text></Pressable>)}
                 {selectedFood && <View style={styles.foodSelected}><Text style={styles.foodResultTitle}>{selectedFood.description}</Text><Text style={styles.foodResultMeta}>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</Text><Field label="SERVINGS" value={foodServings} onChangeText={changeFoodServings} placeholder="1" keyboardType="decimal-pad" /><Text style={styles.foodResultMeta}>Available micronutrients for this serving</Text>{Object.entries(scaleNutrients(selectedFood, n(foodServings))).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)).slice(0, 8).map(([name,value]) => <Text key={name} style={styles.foodResultMeta}>{name}: {value}</Text>)}</View>}
                 <Text style={styles.foodAttribution}>Food composition data from USDA FoodData Central.</Text>
               </View>}
@@ -421,7 +421,9 @@ const styles = StyleSheet.create({
   foodSearchInput: { flex: 1 },
   foodSearchButton: { backgroundColor: "#287451", borderRadius: 8, paddingHorizontal: 12, height: 40, justifyContent: "center" },
   foodSearchButtonText: { color: "#fff", fontSize: 10, fontWeight: "700" },
-  foodResult: { paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: "#e7ebe5" },
+  foodResult: { paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: "#e7ebe5", flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  foodResultCopy: { flex: 1 },
+  foodCalories: { color: "#347a52", fontSize: 9, fontWeight: "700" },
   foodResultTitle: { color: "#34443e", fontSize: 11, fontWeight: "700" },
   foodResultMeta: { color: "#7f8a84", fontSize: 9, marginTop: 4, lineHeight: 14 },
   foodSelected: { paddingTop: 8 },
