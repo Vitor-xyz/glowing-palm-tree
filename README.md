@@ -4,18 +4,18 @@ A TypeScript app for bringing endurance workouts, strength training, and nutriti
 
 ## PC app
 
-The responsive React and TypeScript app supports adding and deleting workouts and meals, browsing dates and training history, searching logs, and viewing daily totals and a seven-day training chart. Meal logging can search USDA FoodData Central and save the selected food’s portion, macro totals, available micronutrients, and source record. It saves locally in the browser by default. When Supabase is configured, users can create an account and sync entries between clients.
+The responsive React and TypeScript app supports adding and deleting workouts and meals, browsing dates and training history, searching logs, and viewing daily totals and a seven-day training chart. Meal logging can search USDA FoodData Central and save the selected food’s portion, macro totals, available micronutrients, and source record. Signed-in users can choose a username and profile photo, shared through the account. It saves locally in the browser by default. When Supabase is configured, users can create an account and sync entries between clients.
 
 ## Phone app
 
-The Expo + React Native app in `mobile/` supports the same daily workout and meal logging on Android and iOS, including USDA food search and saved nutrient details. It saves locally on the phone and uses the same Supabase account and training entries table when configured.
+The Expo + React Native app in `mobile/` supports the same daily workout and meal logging on Android and iOS, including USDA food search and saved nutrient details, plus the shared account username and profile photo. It saves locally on the phone and uses the same Supabase account and training entries table when configured.
 
 ## Start the PC app
 
 1. Install Node.js LTS.
 2. Run `npm install` from the repository root.
 3. Copy `.env.example` to `.env` and add a Supabase project URL and publishable key to enable shared accounts. Leave them blank to use local browser storage.
-4. Apply both SQL files in `supabase/migrations/` in order: `202612070001_create_training_entries.sql`, then `202612070002_add_food_nutrients.sql`.
+4. Apply the three SQL files in `supabase/migrations/` in order: `202612070001_create_training_entries.sql`, `202612070002_add_food_nutrients.sql`, then `202612070003_create_private_avatars.sql`.
 5. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), sign in and link your project. Get a free USDA API key from [FoodData Central](https://fdc.nal.usda.gov/api-key-signup.html), then store it as a server secret with `supabase secrets set USDA_FDC_API_KEY=your_key`.
 6. Deploy the secure lookup function with `supabase functions deploy food-search`.
 7. Run `npm run dev` and open the local address printed by Vite.
@@ -23,7 +23,7 @@ The Expo + React Native app in `mobile/` supports the same daily workout and mea
 ## Start the phone app
 
 1. Copy `mobile/.env.example` to `mobile/.env` with the same Supabase values (or leave them blank for local mode).
-2. Apply the same two database migrations and deploy the `food-search` function as described above.
+2. Apply the same three database migrations and deploy the `food-search` function as described above.
 3. In `mobile/`, run `npm install`.
 4. Run `npx expo start` and open the app in Expo Go on a phone or emulator.
 
