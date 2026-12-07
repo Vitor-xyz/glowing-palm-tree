@@ -147,12 +147,12 @@ export function useTrainingData() {
     return true;
   }
 
-  async function signUp(email: string, password: string) {
+  async function signUp(email: string, password: string, username: string) {
     if (!supabase) {
       setMessage("Add your Supabase project settings to enable account sync.");
       return false;
     }
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { username } } });
     if (error) {
       setMessage(friendlyError(error));
       return false;
