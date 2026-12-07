@@ -204,7 +204,6 @@ function App() {
       if (profileFile) {
         if (!["image/jpeg", "image/png", "image/webp"].includes(profileFile.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
         if (profileFile.size > 5 * 1024 * 1024) throw new Error("Choose an image smaller than 5 MB.");
-        const extension = profileFile.type === "image/jpeg" ? "jpg" : profileFile.type.split("/")[1];
         const nextPath = user.id + "/avatar";
         const { error: uploadError } = await supabase.storage.from("avatars").upload(nextPath, profileFile, { upsert: true, contentType: profileFile.type });
         if (uploadError) throw new Error(uploadError.message);
@@ -457,7 +456,7 @@ function App() {
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
             <label>Email<input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required /></label>
             <label>Password<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={8} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
-            {accountMode === "signup" && <label>Username<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label>}
+            {accountMode === "signup" && <><label>Username<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label><p className="subheading">You can add a profile picture later; it’s optional.</p></>}
             {message && <p className="form-error">{message}</p>}
             <p className="subheading">Sign in on both devices to see the same training log.</p>
             <button className="primary-button" type="submit" disabled={!authReady}>{accountMode === "signin" ? "Sign in" : "Create account"}</button>
