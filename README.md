@@ -1,10 +1,12 @@
 # Training Hub
 
-A TypeScript app concept for bringing endurance workouts, strength training, and nutrition into one daily log.
+A TypeScript app for bringing endurance workouts, strength training, and nutrition into one daily log.
 
 ## PC dashboard
 
-The current starter is a responsive React and TypeScript web dashboard built with Vite. It includes demo training and nutrition data and a quick-entry form. New entries live in the current browser session only; sign-in and cloud sync are not connected yet.
+The current starter is a responsive React and TypeScript web app built with Vite. You can add and delete workouts and meals, browse dates and training history, search logs, and see daily totals and a seven-day training chart. Entries persist in the current browser's local storage.
+
+The phone and PC versions do not sync yet. Supabase is the selected backend for shared accounts and data; the next integration step is to connect both clients to it.
 
 ## Run locally
 
@@ -12,14 +14,10 @@ The current starter is a responsive React and TypeScript web dashboard built wit
 2. Run `npm install`.
 3. Run `npm run dev` and open the local address printed by Vite.
 
-## Shared account direction
-
-The phone and PC apps should sign into the same account and read and write the same user records through a shared backend. The authentication and database provider still needs to be selected before implementing real sync.
-
 ## Planned clients
 
-- PC: React web app (current starter).
+- PC: React web app (current first functional slice).
 - Phone: React Native with Expo.
-- Shared: TypeScript API types and domain rules can be moved into a common package as the clients grow.
+- Shared account/data: Supabase authentication and database.
 
-See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for the product direction and first-release scope.
+See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for product direction and first-release scope.
