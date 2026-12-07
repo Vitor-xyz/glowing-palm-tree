@@ -1,0 +1,71 @@
+export type EntryKind = "Run" | "Ride" | "Walk" | "Strength" | "Meal";
+
+export type Entry = {
+  id: string;
+  type: EntryKind;
+  title: string;
+  date: string;
+  time: string;
+  detail: string;
+  durationMinutes: number;
+  distanceKm: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  exercises: number;
+};
+
+export type NewEntry = Omit<Entry, "id">;
+
+export type TrainingEntryRow = {
+  id: string;
+  type: EntryKind;
+  title: string;
+  entry_date: string;
+  entry_time: string | null;
+  detail: string;
+  duration_minutes: number;
+  distance_km: number | string;
+  calories: number;
+  protein: number | string;
+  carbs: number | string;
+  fat: number | string;
+  exercises: number;
+};
+
+export function rowToEntry(row: TrainingEntryRow): Entry {
+  return {
+    id: row.id,
+    type: row.type,
+    title: row.title,
+    date: row.entry_date,
+    time: row.entry_time?.slice(0, 5) ?? "12:00",
+    detail: row.detail ?? "",
+    durationMinutes: Number(row.duration_minutes) || 0,
+    distanceKm: Number(row.distance_km) || 0,
+    calories: Number(row.calories) || 0,
+    protein: Number(row.protein) || 0,
+    carbs: Number(row.carbs) || 0,
+    fat: Number(row.fat) || 0,
+    exercises: Number(row.exercises) || 0,
+  };
+}
+
+export function entryToRow(entry: NewEntry, userId: string) {
+  return {
+    user_id: userId,
+    type: entry.type,
+    title: entry.title,
+    entry_date: entry.date,
+    entry_time: entry.time || null,
+    detail: entry.detail,
+    duration_minutes: entry.durationMinutes,
+    distance_km: entry.distanceKm,
+    calories: entry.calories,
+    protein: entry.protein,
+    carbs: entry.carbs,
+    fat: entry.fat,
+    exercises: entry.exercises,
+  };
+}
