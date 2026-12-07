@@ -19,12 +19,12 @@ button{cursor:pointer}
 .nav-dot{width:6px;height:6px;border-radius:50%;background:#61b785;margin-left:auto}
 .sidebar-bottom{margin-top:auto;display:grid;gap:4px}
 .profile-card{border-top:1px solid #eff0ec;margin-top:12px;padding:18px 5px 2px;display:flex;align-items:center;gap:10px}
-.avatar{width:34px;height:34px;border-radius:50%;background:#eddac9;color:#704e3b;display:grid;place-items:center;font-size:11px;font-weight:700}
+.avatar{width:34px;height:34px;border-radius:50%;background:#eddac9;color:#704e3b;display:grid;place-items:center;font-size:11px;font-weight:700;overflow:hidden;flex:none}.avatar img{width:100%;height:100%;object-fit:cover}
 .profile-copy{display:grid;gap:3px;flex:1}
 .profile-copy strong{font-size:12px}.profile-copy span{font-size:10px;color:#89938e}
 .muted-icon{color:#89938e}
 .main-panel{margin-left:238px}
-.topbar{height:69px;border-bottom:1px solid #e8e9e3;display:flex;align-items:center;justify-content:space-between;padding:0 48px;background:rgba(255,255,255,.55)}
+.topbar{height:69px;border-bottom:1px solid #e8e9e3;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(28px,3.2vw,64px);background:rgba(255,255,255,.55)}
 .breadcrumbs,.top-actions{display:flex;align-items:center;gap:11px}
 .breadcrumbs{font-size:12px;color:#89938e}.breadcrumbs strong{color:#32433d;font-weight:600}
 .top-actions{gap:15px}
@@ -32,7 +32,7 @@ button{cursor:pointer}
 .date-button{height:35px;border:1px solid #e8eae5;border-radius:9px;background:#fff;display:flex;align-items:center;gap:8px;padding:0 11px;color:#53615b;font-size:11px}
 .date-dot,.sync-pulse{width:7px;height:7px;background:#6cbd8e;border-radius:50%}
 .avatar-small{width:30px;height:30px}
-.content{max-width:1180px;padding:38px 48px 26px;margin:0 auto}
+.content{max-width:none;width:100%;padding:clamp(28px,3vw,56px) clamp(28px,3.2vw,64px) 28px;margin:0}
 .welcome-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:26px}
 .eyebrow{margin:0 0 8px}
 h1,h2,p{margin-top:0}
@@ -164,3 +164,7 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .food-nutrient-preview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;font-size:9px;color:#74817a}.micro-totals{margin-top:16px;padding-top:12px;border-top:1px solid #edf0ea;font-size:10px;color:#738078}.micro-totals summary{cursor:pointer;color:#498064;font-weight:700}.micro-totals>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px}
 
 .food-search-label{font-size:11px;font-weight:600;color:#526159}
+
+.profile-form{display:grid;gap:10px;padding-top:8px;border-top:1px solid #e5ebe4}.profile-form label{display:grid;gap:6px;color:#53645b;font-size:10px;font-weight:700}.profile-form input[type=text]{height:38px;border:1px solid #e1e6e0;border-radius:8px;padding:0 10px;color:#34443e;font-size:12px}.profile-form input[type=file]{font-size:10px;color:#68756e;max-width:100%}.profile-form .secondary-button{justify-self:start}.profile-file-name{font-size:9px;color:#72837a}.profile-button .avatar img{display:block}
+@media(min-width:1500px){.dashboard-grid{grid-template-columns:minmax(0,1.65fr) minmax(360px,.85fr);gap:clamp(18px,1.5vw,28px)}.panel{padding:clamp(20px,1.5vw,28px)}}
+@media(max-width:1050px) and (min-width:701px){.topbar{padding:0 24px}.content{padding:28px 24px}}
