@@ -5,6 +5,7 @@ export type FoodSearchResult = {
   description: string;
   dataType: string;
   brandOwner?: string | null;
+  caloriesPer100g?: number | null;
 };
 
 export type FoodNutrient = { id: number; name: string; unit: string; amount: number };
