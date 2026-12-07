@@ -1,44 +1,177 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
   CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
-  Search, Settings, Utensils, X
+  Search, Settings, Trash2, Utensils, X
 } from "lucide-react";
 
-type Entry = { type: "Run" | "Strength" | "Ride" | "Meal"; title: string; detail: string; time: string };
+type EntryKind = "Run" | "Ride" | "Walk" | "Strength" | "Meal";
 type Section = "Today" | "Training" | "Nutrition" | "Progress";
+type Entry = {
+  id: string;
+  type: EntryKind;
+  title: string;
+  date: string;
+  time: string;
+  detail: string;
+  durationMinutes: number;
+  distanceKm: number;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  exercises: number;
+};
 
-const initialEntries: Entry[] = [
-  { type: "Run", title: "Easy morning run", detail: "5.2 km · 32 min", time: "07:10" },
-  { type: "Strength", title: "Upper body", detail: "6 exercises · 42 min", time: "12:25" },
-  { type: "Meal", title: "Lunch", detail: "Chicken bowl · 640 kcal", time: "13:05" },
-];
+const storageKey = "stride.training.entries.v1";
+const iconFor: Record<EntryKind, typeof Activity> = {
+  Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
+};
 
-const icons = { Run: Footprints, Strength: Dumbbell, Ride: Bike, Meal: Utensils };
-const weekDays: Array<[string, string, boolean]> = [["T","1",true],["W","2",true],["T","3",false],["F","4",true],["S","5",true],["S","6",false],["M","7",true]];
+function localDateKey(date = new Date()) {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+
+function loadEntries(): Entry[] {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    return saved ? JSON.parse(saved) as Entry[] : [];
+  } catch {
+    return [];
+  }
+}
+
+function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return rest + " min";
+  return rest ? hours + "h " + rest + "m" : hours + "h";
+}
+
+function prettyDate(date: string) {
+  if (!date) return "";
+  return new Date(date + "T12:00:00").toLocaleDateString(undefined, {
+    weekday: "long", day: "numeric", month: "long",
+  });
+}
 
 function App() {
   const [section, setSection] = useState<Section>("Today");
-  const [entries, setEntries] = useState(initialEntries);
+  const [entries, setEntries] = useState<Entry[]>(loadEntries);
+  const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
-  const [kind, setKind] = useState<Entry["type"]>("Strength");
+  const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
+  const [time, setTime] = useState("12:00");
+  const [duration, setDuration] = useState("");
+  const [distance, setDistance] = useState("");
+  const [calories, setCalories] = useState("");
+  const [protein, setProtein] = useState("");
+  const [carbs, setCarbs] = useState("");
+  const [fat, setFat] = useState("");
+  const [exercises, setExercises] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem(storageKey, JSON.stringify(entries));
+  }, [entries]);
+
+  const selectedEntries = useMemo(
+    () => entries.filter((entry) => entry.date === selectedDate),
+    [entries, selectedDate],
+  );
+  const workouts = selectedEntries.filter((entry) => entry.type !== "Meal");
+  const meals = selectedEntries.filter((entry) => entry.type === "Meal");
+  const totalMinutes = workouts.reduce((sum, entry) => sum + entry.durationMinutes, 0);
+  const totalCalories = meals.reduce((sum, entry) => sum + entry.calories, 0);
+  const totalProtein = meals.reduce((sum, entry) => sum + entry.protein, 0);
+  const totalCarbs = meals.reduce((sum, entry) => sum + entry.carbs, 0);
+  const totalFat = meals.reduce((sum, entry) => sum + entry.fat, 0);
+
+  const visibleEntries = useMemo(() => {
+    let list = section === "Training" ? entries.filter((entry) => entry.type !== "Meal")
+      : section === "Nutrition" ? entries.filter((entry) => entry.type === "Meal")
+      : selectedEntries;
+    if (section !== "Progress") list = list.filter((entry) => entry.date === selectedDate);
+    if (search.trim()) list = list.filter((entry) => (entry.title + " " + entry.detail).toLowerCase().includes(search.toLowerCase()));
+    return [...list].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  }, [entries, section, selectedEntries, selectedDate, search]);
+
+  function openForm(nextKind: EntryKind = "Strength") {
+    setKind(nextKind);
+    setTitle("");
+    setDetail("");
+    setTime(new Date().toTimeString().slice(0, 5));
+    setDuration("");
+    setDistance("");
+    setCalories("");
+    setProtein("");
+    setCarbs("");
+    setFat("");
+    setExercises("");
+    setShowForm(true);
+  }
 
   function saveEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
-    setEntries((current) => [{ type: kind, title: title.trim(), detail: detail.trim() || "Added just now", time: "Now" }, ...current]);
-    setTitle("");
-    setDetail("");
+    const numberValue = (value: string) => Math.max(0, Number(value) || 0);
+    const entry: Entry = {
+      id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
+      type: kind,
+      title: title.trim(),
+      date: selectedDate,
+      time: time || "12:00",
+      detail: detail.trim(),
+      durationMinutes: numberValue(duration),
+      distanceKm: numberValue(distance),
+      calories: kind === "Meal" ? numberValue(calories) : 0,
+      protein: kind === "Meal" ? numberValue(protein) : 0,
+      carbs: kind === "Meal" ? numberValue(carbs) : 0,
+      fat: kind === "Meal" ? numberValue(fat) : 0,
+      exercises: kind === "Strength" ? numberValue(exercises) : 0,
+    };
+    setEntries((current) => [...current, entry]);
     setShowForm(false);
     setSection(kind === "Meal" ? "Nutrition" : "Today");
   }
 
+  function deleteEntry(id: string) {
+    setEntries((current) => current.filter((entry) => entry.id !== id));
+  }
+
+  function moveDate(days: number) {
+    const date = new Date(selectedDate + "T12:00:00");
+    date.setDate(date.getDate() + days);
+    setSelectedDate(localDateKey(date));
+  }
+
+  const recentDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(selectedDate + "T12:00:00");
+    date.setDate(date.getDate() - (6 - index));
+    const key = localDateKey(date);
+    return {
+      key,
+      label: date.toLocaleDateString(undefined, { weekday: "short" }),
+      minutes: entries.filter((entry) => entry.date === key && entry.type !== "Meal")
+        .reduce((sum, entry) => sum + entry.durationMinutes, 0),
+    };
+  });
+  const maxMinutes = Math.max(30, ...recentDays.map((day) => day.minutes));
+  const sectionTitle: Record<Section, string> = {
+    Today: "Your day, in motion.",
+    Training: "Training history",
+    Nutrition: "Nutrition log",
+    Progress: "Your progress",
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="#" onClick={() => setSection("Today")}>
+        <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSection("Today"); }}>
           <span className="brand-mark"><Activity size={21} strokeWidth={2.5} /></span>
           <span>stride<span className="brand-period">.</span></span>
         </a>
@@ -49,7 +182,6 @@ function App() {
           ] as const).map(([label, Icon]) => (
             <button key={label} className={section === label ? "nav-item active" : "nav-item"} onClick={() => setSection(label)}>
               <Icon size={18} /><span>{label}</span>
-              {label === "Today" && <span className="nav-dot" />}
             </button>
           ))}
         </nav>
@@ -58,7 +190,7 @@ function App() {
           <button className="nav-item"><CircleHelp size={18} /><span>Help & support</span></button>
           <div className="profile-card">
             <div className="avatar">JD</div>
-            <div className="profile-copy"><strong>Jordan Davis</strong><span>Personal account</span></div>
+            <div className="profile-copy"><strong>Local profile</strong><span>Saved on this browser</span></div>
             <ChevronDown size={16} className="muted-icon" />
           </div>
         </div>
@@ -68,99 +200,132 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs"><span>My training</span><ChevronRight size={15} /><strong>{section}</strong></div>
           <div className="top-actions">
-            <button className="icon-button" aria-label="Search"><Search size={18} /></button>
-            <button className="date-button"><span className="date-dot" /> Monday, 7 December <ChevronDown size={15} /></button>
-            <div className="avatar avatar-small">JD</div>
+            {searchOpen && <input className="search-input" autoFocus aria-label="Search entries" placeholder="Search logs" value={search} onChange={(event) => setSearch(event.target.value)} />}
+            <button className="icon-button" aria-label="Search" onClick={() => { setSearchOpen((open) => !open); if (searchOpen) setSearch(""); }}><Search size={18} /></button>
+            <div className="date-switcher">
+              <button className="date-step" onClick={() => moveDate(-1)} aria-label="Previous day"><ChevronRight className="flip" size={15} /></button>
+              <input aria-label="Choose date" type="date" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} />
+              <button className="date-step" onClick={() => moveDate(1)} aria-label="Next day"><ChevronRight size={15} /></button>
+            </div>
           </div>
         </header>
 
         <div className="content">
           <section className="welcome-row">
             <div>
-              <p className="eyebrow">MONDAY, DECEMBER 7</p>
-              <h1>{section === "Today" ? "Your day, in motion." : section}</h1>
-              <p className="subheading">A little progress adds up. Here's your training at a glance.</p>
+              <p className="eyebrow">{prettyDate(selectedDate).toUpperCase()}</p>
+              <h1>{sectionTitle[section]}</h1>
+              <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>
             </div>
-            <button className="primary-button" onClick={() => setShowForm(true)}><Plus size={18} /> Add an entry</button>
+            <button className="primary-button" onClick={() => openForm()}><Plus size={18} /> Add an entry</button>
           </section>
 
-          <section className="stats-grid" aria-label="Today's summary">
+          {section !== "Progress" && <section className="stats-grid" aria-label="Selected day's summary">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon mint"><Activity size={18} /></span><span className="stat-label">TRAINING TIME</span></div>
-              <div className="stat-number">1h 14m</div>
-              <div className="stat-foot"><span className="positive"><span className="tiny-up">↗</span> 2 sessions</span><span>today</span></div>
+              <div className="stat-number">{minutesLabel(totalMinutes)}</div>
+              <div className="stat-foot"><span className="positive">{workouts.length} workout{workouts.length === 1 ? "" : "s"}</span><span>{selectedDate === localDateKey() ? "today" : "selected day"}</span></div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon peach"><Flame size={18} /></span><span className="stat-label">ENERGY IN</span></div>
-              <div className="stat-number">1,480 <small>kcal</small></div>
-              <div className="progress-track"><span style={{ width: "59%" }} /></div>
-              <div className="stat-foot"><span>of 2,500 kcal goal</span><strong>59%</strong></div>
+              <div className="stat-number">{totalCalories.toLocaleString()} <small>kcal</small></div>
+              <div className="stat-foot"><span>{meals.length} meal{meals.length === 1 ? "" : "s"} logged</span><span>selected day</span></div>
             </article>
             <article className="stat-card">
-              <div className="stat-top"><span className="stat-icon lavender"><Dumbbell size={18} /></span><span className="stat-label">STRENGTH</span></div>
-              <div className="stat-number">6 <small>exercises</small></div>
-              <div className="stat-foot"><span className="positive">Upper body</span><span>12:25</span></div>
+              <div className="stat-top"><span className="stat-icon lavender"><Dumbbell size={18} /></span><span className="stat-label">NUTRIENTS</span></div>
+              <div className="stat-number">{totalProtein} <small>g protein</small></div>
+              <div className="stat-foot"><span>{totalCarbs} g carbs</span><span>{totalFat} g fat</span></div>
             </article>
-          </section>
+          </section>}
 
-          <div className="dashboard-grid">
-            <section className="panel activity-panel">
-              <div className="panel-heading">
-                <div><p className="eyebrow">YOUR TIMELINE</p><h2>Today’s log</h2></div>
-                <button className="text-button" onClick={() => setSection("Training")}>View history <ChevronRight size={15} /></button>
+          {section === "Progress" ? (
+            <section className="panel progress-panel">
+              <div className="panel-heading"><div><p className="eyebrow">LAST 7 DAYS</p><h2>Training time</h2></div></div>
+              <div className="chart" role="img" aria-label="Training minutes by day for the seven days before the selected date">
+                {recentDays.map((day) => <div className="chart-column" key={day.key}>
+                  <span className="chart-value">{day.minutes ? minutesLabel(day.minutes) : "—"}</span>
+                  <div className="chart-track"><span style={{ height: Math.max(day.minutes ? 8 : 0, (day.minutes / maxMinutes) * 100) + "%" }} /></div>
+                  <span className="chart-label">{day.label}</span>
+                </div>)}
               </div>
-              <div className="timeline">
-                {entries.map((entry, index) => {
-                  const Icon = icons[entry.type];
-                  return <article className="timeline-item" key={entry.title + index}>
-                    <div className="timeline-time">{entry.time}</div>
-                    <div className={"timeline-icon " + entry.type.toLowerCase()}><Icon size={17} /></div>
-                    <div className="timeline-copy"><div className="entry-heading"><strong>{entry.title}</strong><span className="entry-tag">{entry.type}</span></div><p>{entry.detail}</p></div>
-                    {index === 0 && <button className="more-button" aria-label="More options">···</button>}
-                  </article>;
-                })}
-              </div>
-              <button className="add-inline" onClick={() => setShowForm(true)}><Plus size={16} /> Add to today</button>
+              <p className="subheading">Log workouts to build your personal training history.</p>
             </section>
+          ) : (
+            <div className="dashboard-grid">
+              <section className="panel activity-panel">
+                <div className="panel-heading">
+                  <div><p className="eyebrow">{section === "Nutrition" ? "MEALS" : section === "Training" ? "WORKOUTS" : "YOUR TIMELINE"}</p><h2>{section === "Today" ? "Today’s log" : section === "Training" ? "Training history" : "Food log"}</h2></div>
+                  <button className="text-button" onClick={() => setSection(section === "Nutrition" ? "Today" : "Training")}>{section === "Today" ? "View history" : "Today"} <ChevronRight size={15} /></button>
+                </div>
+                <div className="timeline">
+                  {visibleEntries.length ? visibleEntries.map((entry) => {
+                    const Icon = iconFor[entry.type];
+                    return <article className="timeline-item" key={entry.id}>
+                      <div className="timeline-time">{section === "Training" || section === "Nutrition" ? entry.date.slice(5) : entry.time}</div>
+                      <div className={"timeline-icon " + entry.type.toLowerCase()}><Icon size={17} /></div>
+                      <div className="timeline-copy">
+                        <div className="entry-heading"><strong>{entry.title}</strong><span className="entry-tag">{entry.type}</span></div>
+                        <p>{entry.detail || [
+                          entry.durationMinutes ? minutesLabel(entry.durationMinutes) : "",
+                          entry.distanceKm ? entry.distanceKm + " km" : "",
+                          entry.calories ? entry.calories + " kcal" : "",
+                          entry.exercises ? entry.exercises + " exercises" : "",
+                        ].filter(Boolean).join(" · ") || "Logged"}</p>
+                      </div>
+                      <button className="delete-button" onClick={() => deleteEntry(entry.id)} aria-label={"Delete " + entry.title}><Trash2 size={15} /></button>
+                    </article>;
+                  }) : <div className="empty-state"><div className="empty-icon"><Activity size={20} /></div><strong>No entries yet</strong><span>Add a workout or meal to start building your log.</span><button className="text-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={15} /> Add your first entry</button></div>}
+                </div>
+                {section === "Today" && <button className="add-inline" onClick={() => openForm()}><Plus size={16} /> Add to this day</button>}
+              </section>
 
-            <section className="panel nutrition-panel">
-              <div className="panel-heading">
-                <div><p className="eyebrow">FUEL & RECOVER</p><h2>Nutrition</h2></div>
-                <button className="round-arrow" aria-label="Open nutrition" onClick={() => setSection("Nutrition")}><ChevronRight size={17} /></button>
-              </div>
-              <div className="calorie-row"><div><strong>1,480</strong><span> kcal eaten</span></div><span className="remaining">1,020 left</span></div>
-              <div className="nutrition-bar"><span /></div>
-              <div className="macro-list">
-                <div className="macro-line"><div><span className="macro-dot protein" />Protein</div><strong>82 <small>/ 140 g</small></strong><div className="macro-track"><i style={{ width: "59%" }} /></div></div>
-                <div className="macro-line"><div><span className="macro-dot carbs" />Carbs</div><strong>156 <small>/ 250 g</small></strong><div className="macro-track"><i style={{ width: "62%" }} /></div></div>
-                <div className="macro-line"><div><span className="macro-dot fats" />Fat</div><strong>44 <small>/ 75 g</small></strong><div className="macro-track"><i style={{ width: "59%" }} /></div></div>
-              </div>
-              <button className="nutrition-add" onClick={() => { setKind("Meal"); setShowForm(true); }}><Plus size={15} /> Log food</button>
-            </section>
-          </div>
+              {section !== "Training" && <section className="panel nutrition-panel">
+                <div className="panel-heading">
+                  <div><p className="eyebrow">FUEL & RECOVER</p><h2>Nutrition</h2></div>
+                  <button className="round-arrow" aria-label="Open nutrition" onClick={() => setSection("Nutrition")}><ChevronRight size={17} /></button>
+                </div>
+                <div className="calorie-row"><div><strong>{totalCalories.toLocaleString()}</strong><span> kcal logged</span></div><span className="remaining">{meals.length} meal{meals.length === 1 ? "" : "s"}</span></div>
+                <div className="macro-list">
+                  <div className="macro-line"><div><span className="macro-dot protein" />Protein</div><strong>{totalProtein} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalProtein, 100) + "%" }} /></div></div>
+                  <div className="macro-line"><div><span className="macro-dot carbs" />Carbs</div><strong>{totalCarbs} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalCarbs, 100) + "%" }} /></div></div>
+                  <div className="macro-line"><div><span className="macro-dot fats" />Fat</div><strong>{totalFat} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalFat, 100) + "%" }} /></div></div>
+                </div>
+                <button className="nutrition-add" onClick={() => openForm("Meal")}><Plus size={15} /> Log food</button>
+              </section>}
+            </div>
+          )}
 
-          <section className="week-strip panel">
-            <div className="week-intro"><p className="eyebrow">KEEP YOUR RHYTHM</p><h2>This week</h2><p>You’re building a steady routine.</p></div>
-            <div className="week-days">{weekDays.map(([day,date,done]) => <div className="week-day" key={date}><span>{day}</span><b className={done ? "day-circle done" : "day-circle"}>{done ? <Check size={14} /> : date}</b></div>)}</div>
-            <button className="week-link" onClick={() => setSection("Progress")}>See progress <ChevronRight size={15} /></button>
-          </section>
-          <footer className="sync-note"><span className="sync-pulse" /> Demo data shown · account sync will connect phone and PC records</footer>
+          <footer className="sync-note"><span className="sync-pulse" /> Saved in this browser · phone and PC account sync comes next</footer>
         </div>
       </main>
 
       {showForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
-        <form className="entry-modal" onSubmit={saveEntry}>
+        <form className="entry-modal entry-form" onSubmit={saveEntry}>
           <div className="modal-head"><div><p className="eyebrow">QUICK LOG</p><h2>Add to your day</h2></div><button type="button" className="icon-button" onClick={() => setShowForm(false)} aria-label="Close"><X size={18} /></button></div>
-          <label>What are you logging?
-            <select value={kind} onChange={(event) => setKind(event.target.value as Entry["type"])}>
-              <option>Strength</option><option>Run</option><option>Ride</option><option>Meal</option>
+          <label>Entry type
+            <select value={kind} onChange={(event) => setKind(event.target.value as EntryKind)}>
+              <option>Strength</option><option>Run</option><option>Ride</option><option>Walk</option><option>Meal</option>
             </select>
           </label>
           <label>Name
-            <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder={kind === "Meal" ? "e.g. Breakfast" : "e.g. Full body workout"} required />
+            <input autoFocus value={title} onChange={(event) => setTitle(event.target.value)} placeholder={kind === "Meal" ? "e.g. Breakfast" : kind === "Strength" ? "e.g. Full body workout" : "e.g. Easy morning run"} required />
           </label>
-          <label>Details <span className="optional">(optional)</span>
-            <input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder={kind === "Meal" ? "Food and calories" : "Duration, distance, sets..."} />
+          <div className="form-two-col">
+            <label>Date<input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} required /></label>
+            <label>Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} /></label>
+          </div>
+          {kind !== "Meal" && <div className="form-two-col">
+            <label>Duration (minutes)<input type="number" min="0" step="1" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="45" /></label>
+            {kind === "Run" || kind === "Ride" || kind === "Walk" ? <label>Distance (km)<input type="number" min="0" step="0.1" value={distance} onChange={(event) => setDistance(event.target.value)} placeholder="5.0" /></label> : <label>Exercises<input type="number" min="0" step="1" value={exercises} onChange={(event) => setExercises(event.target.value)} placeholder="6" /></label>}
+          </div>}
+          {kind === "Meal" && <div className="form-two-col">
+            <label>Calories (kcal)<input type="number" min="0" step="1" value={calories} onChange={(event) => setCalories(event.target.value)} placeholder="450" /></label>
+            <label>Protein (g)<input type="number" min="0" step="1" value={protein} onChange={(event) => setProtein(event.target.value)} placeholder="25" /></label>
+            <label>Carbs (g)<input type="number" min="0" step="1" value={carbs} onChange={(event) => setCarbs(event.target.value)} placeholder="40" /></label>
+            <label>Fat (g)<input type="number" min="0" step="1" value={fat} onChange={(event) => setFat(event.target.value)} placeholder="15" /></label>
+          </div>}
+          <label>Notes <span className="optional">(optional)</span>
+            <textarea value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Add any useful details" rows={3} />
           </label>
           <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-button"><Plus size={16} /> Save entry</button></div>
         </form>
