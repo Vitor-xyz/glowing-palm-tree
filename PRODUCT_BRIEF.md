@@ -1,4 +1,4 @@
-# Product brief: All-in-one training log
+# Product brief: Glowing Palm Tree
 
 **Status:** Early concept  
 **Audience:** People who want their endurance training, strength workouts, and nutrition records together in one personal app.  
@@ -14,14 +14,14 @@ Keep a clear, useful record of training and nutrition in one place, so people ca
 
 ## First release
 
-Center the first version on a **unified daily training log**. Make manual entry quick and dependable before adding live tracking or automatic imports.
+Center the first version on a **unified daily training log**, with sourced food lookup and exercise demonstrations added as the app grows. Make manual entry quick and dependable before adding live tracking or automatic imports.
 
 ### Core experience
 
 - **Today:** A daily view of logged endurance sessions, strength workouts, and nutrition.
 - **Endurance:** Record activity type, date, duration, and optional distance, pace, or notes.
 - **Strength:** Record a workout, exercises, sets, reps, load, and notes.
-- **Nutrition:** Record food and daily calories/macronutrients against user-set goals.
+- **Nutrition:** Search USDA FoodData Central, choose a serving, and log calories, macros, and available micronutrients with a source reference.
 - **History:** Browse past days and see simple trends across the three areas.
 
 ### Initial success measures
@@ -52,7 +52,8 @@ Center the first version on a **unified daily training log**. Make manual entry 
 - Social feed, friend activity, and competitive challenges.
 - Live GPS recording and route maps.
 - Wearable sync and automatic activity imports.
-- Large food database, barcode scanning, and advanced micronutrient analysis.
+- Barcode scanning and automated advanced nutrition analysis.
+- Exercise video catalogue integration (provider selection is still being reviewed).
 - Automated training or nutrition coaching.
 
 ## Open decisions
