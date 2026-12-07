@@ -218,7 +218,7 @@ function App() {
       <aside className="sidebar">
         <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSection("Today"); }}>
           <span className="brand-mark"><Activity size={21} strokeWidth={2.5} /></span>
-          <span>stride<span className="brand-period">.</span></span>
+          <span>Glowing Palm Tree</span>
         </a>
         <div className="workspace-label">YOUR TRAINING</div>
         <nav className="nav-list" aria-label="Main navigation">
@@ -369,7 +369,7 @@ function App() {
             {kind === "Run" || kind === "Ride" || kind === "Walk" ? <label>Distance (km)<input type="number" min="0" step="0.1" value={distance} onChange={(event) => setDistance(event.target.value)} placeholder="5.0" /></label> : <label>Exercises<input type="number" min="0" step="1" value={exercises} onChange={(event) => setExercises(event.target.value)} placeholder="6" /></label>}
           </div>}
           {kind === "Meal" && <section className="food-picker">
-            <label>Find a food in USDA FoodData Central
+            <div className="food-search-label">Find a food in USDA FoodData Central
               <div className="food-search-row"><input value={foodQuery} onChange={(event) => setFoodQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchFoodDatabase(); } }} placeholder="Search foods, e.g. oats" /><button type="button" className="secondary-button" disabled={foodSearchLoading} onClick={() => void searchFoodDatabase()}>{foodSearchLoading ? "Searching…" : "Search"}</button></div>
             </label>
             {!!foodResults.length && <div className="food-results">{foodResults.map((food) => <button type="button" key={food.fdcId} onClick={() => void chooseFood(food)}><strong>{food.description}</strong><span>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</span></button>)}</div>}
