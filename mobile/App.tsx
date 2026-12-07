@@ -323,9 +323,9 @@ function App() {
               {kind === "Meal" && <>
                 <Field label="CALORIES (KCAL)" value={calories} onChangeText={setCalories} placeholder="450" keyboardType="numeric" />
                 <View style={styles.nutrientRow}>
-                  <Field label="PROTEIN (G)" value={protein} onChangeText={setProtein} placeholder="25" keyboardType="numeric" />
-                  <Field label="CARBS (G)" value={carbs} onChangeText={setCarbs} placeholder="40" keyboardType="numeric" />
-                  <Field label="FAT (G)" value={fat} onChangeText={setFat} placeholder="15" keyboardType="numeric" />
+                  <Field label="PROTEIN (G)" value={protein} onChangeText={setProtein} placeholder="25" keyboardType="decimal-pad" />
+                  <Field label="CARBS (G)" value={carbs} onChangeText={setCarbs} placeholder="40" keyboardType="decimal-pad" />
+                  <Field label="FAT (G)" value={fat} onChangeText={setFat} placeholder="15" keyboardType="decimal-pad" />
                 </View>
               </>}
               <Field label="NOTES (OPTIONAL)" value={detail} onChangeText={setDetail} placeholder="Add useful details" multiline />
