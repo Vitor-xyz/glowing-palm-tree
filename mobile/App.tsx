@@ -6,6 +6,7 @@ import {
 import { useTrainingData } from "./src/useTrainingData";
 import { isSupabaseConfigured } from "./src/supabase";
 import type { Entry, EntryKind, NewEntry } from "./src/types";
+import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 
 type Section = "Today" | "Training" | "Nutrition" | "Progress";
 const kinds: EntryKind[] = ["Strength", "Run", "Ride", "Walk", "Meal"];
@@ -49,6 +50,11 @@ function App() {
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
   const [exercises, setExercises] = useState("");
+  const [foodQuery, setFoodQuery] = useState("");
+  const [foodResults, setFoodResults] = useState<FoodSearchResult[]>([]);
+  const [foodSearchLoading, setFoodSearchLoading] = useState(false);
+  const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
+  const [foodServings, setFoodServings] = useState("1");
 
   const dayEntries = entries.filter((entry) => entry.date === date);
   const workouts = dayEntries.filter((entry) => entry.type !== "Meal");
@@ -94,8 +100,42 @@ function App() {
     setCarbs("");
     setFat("");
     setExercises("");
+    setFoodQuery(""); setFoodResults([]); setSelectedFood(null); setFoodServings("1"); setFoodSearchLoading(false);
     setFormError("");
     setShowForm(true);
+  }
+
+  async function searchFoodDatabase() {
+    if (foodQuery.trim().length < 2) { setFormError("Enter at least two letters to search foods."); return; }
+    setFoodSearchLoading(true); setFormError("");
+    try { setFoodResults(await searchFoods(foodQuery.trim())); }
+    catch (error) { setFormError(error instanceof Error ? error.message : "Food search failed."); }
+    finally { setFoodSearchLoading(false); }
+  }
+
+  async function chooseFood(food: FoodSearchResult) {
+    setFoodSearchLoading(true); setFormError("");
+    try {
+      const item = await getFoodDetail(food.fdcId);
+      setSelectedFood(item); setFoodServings("1"); setFoodResults([]); setTitle(item.description);
+      const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(item, id, fallback) * item.servingAmount / item.basisAmount * 10) / 10;
+      setCalories(String(Math.round(macro(1008, "Energy"))));
+      setProtein(String(macro(1003, "Protein")));
+      setCarbs(String(macro(1005, "Carbohydrate, by difference")));
+      setFat(String(macro(1004, "Total lipid (fat)")));
+    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not load food nutrients."); }
+    finally { setFoodSearchLoading(false); }
+  }
+
+  function changeFoodServings(value: string) {
+    setFoodServings(value);
+    if (!selectedFood) return;
+    const servings = Math.max(0, Number(value) || 0);
+    const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(selectedFood, id, fallback) * selectedFood.servingAmount / selectedFood.basisAmount * servings * 10) / 10;
+    setCalories(String(Math.round(macro(1008, "Energy"))));
+    setProtein(String(macro(1003, "Protein")));
+    setCarbs(String(macro(1005, "Carbohydrate, by difference")));
+    setFat(String(macro(1004, "Total lipid (fat)")));
   }
 
   async function saveEntry() {
@@ -116,6 +156,9 @@ function App() {
       carbs: kind === "Meal" ? n(carbs) : 0,
       fat: kind === "Meal" ? n(fat) : 0,
       exercises: kind === "Strength" ? n(exercises) : 0,
+      nutrientData: kind === "Meal" && selectedFood ? scaleNutrients(selectedFood, n(foodServings)) : {},
+      foodSource: kind === "Meal" && selectedFood ? "USDA FoodData Central" : undefined,
+      foodFdcId: kind === "Meal" && selectedFood ? selectedFood.fdcId : undefined,
     };
     try {
       await addEntry(entry);
@@ -225,6 +268,7 @@ function App() {
                       entry.calories ? entry.calories + " kcal" : "",
                       entry.exercises ? entry.exercises + " exercises" : "",
                     ].filter(Boolean).join(" · ") || "Logged"}{section === "Training" ? " · " + displayDate(entry.date) : ""}</Text>
+                    {entry.foodSource && <Text style={styles.foodResultMeta}>USDA FoodData Central · {Object.entries(entry.nutrientData ?? {}).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \(fat\))/i.test(name)).slice(0, 5).map(([name,value]) => name.split(" (")[0] + " " + value).join(" · ")}</Text>}
                   </View>
                   <Pressable style={styles.deleteButton} onPress={() => removeEntry(entry)}><Text style={styles.deleteText}>×</Text></Pressable>
                 </View>
@@ -264,6 +308,16 @@ function App() {
                 <Field label="DURATION (MINUTES)" value={duration} onChangeText={setDuration} placeholder="45" keyboardType="numeric" />
                 {["Run", "Ride", "Walk"].includes(kind) ? <Field label="DISTANCE (KM)" value={distance} onChangeText={setDistance} placeholder="5.0" keyboardType="decimal-pad" /> : <Field label="EXERCISES" value={exercises} onChangeText={setExercises} placeholder="6" keyboardType="numeric" />}
               </>}
+              {kind === "Meal" && <View style={styles.foodPicker}>
+                <Text style={styles.fieldLabel}>SEARCH USDA FOODDATA CENTRAL</Text>
+                <View style={styles.foodSearchRow}>
+                  <TextInput style={[styles.input, styles.foodSearchInput]} value={foodQuery} onChangeText={setFoodQuery} placeholder="Search foods, e.g. oats" placeholderTextColor="#a1aaa4" onSubmitEditing={() => void searchFoodDatabase()} />
+                  <Pressable style={styles.foodSearchButton} disabled={foodSearchLoading} onPress={() => void searchFoodDatabase()}><Text style={styles.foodSearchButtonText}>{foodSearchLoading ? "…" : "Search"}</Text></Pressable>
+                </View>
+                {foodResults.map((food) => <Pressable key={food.fdcId} style={styles.foodResult} onPress={() => void chooseFood(food)}><Text style={styles.foodResultTitle}>{food.description}</Text><Text style={styles.foodResultMeta}>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</Text></Pressable>)}
+                {selectedFood && <View style={styles.foodSelected}><Text style={styles.foodResultTitle}>{selectedFood.description}</Text><Text style={styles.foodResultMeta}>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</Text><Field label="SERVINGS" value={foodServings} onChangeText={changeFoodServings} placeholder="1" keyboardType="decimal-pad" /><Text style={styles.foodResultMeta}>Available micronutrients are saved with this portion.</Text></View>}
+                <Text style={styles.foodAttribution}>Food composition data from USDA FoodData Central.</Text>
+              </View>}
               {kind === "Meal" && <>
                 <Field label="CALORIES (KCAL)" value={calories} onChangeText={setCalories} placeholder="450" keyboardType="numeric" />
                 <View style={styles.nutrientRow}>
@@ -360,6 +414,16 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 13, fontWeight: "700", color: "#394b43" },
   emptyText: { color: "#8a958e", fontSize: 10, lineHeight: 15, textAlign: "center" },
   foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
+  foodPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10 },
+  foodSearchRow: { flexDirection: "row", gap: 7, alignItems: "center", marginBottom: 7 },
+  foodSearchInput: { flex: 1 },
+  foodSearchButton: { backgroundColor: "#287451", borderRadius: 8, paddingHorizontal: 12, height: 40, justifyContent: "center" },
+  foodSearchButtonText: { color: "#fff", fontSize: 10, fontWeight: "700" },
+  foodResult: { paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: "#e7ebe5" },
+  foodResultTitle: { color: "#34443e", fontSize: 11, fontWeight: "700" },
+  foodResultMeta: { color: "#7f8a84", fontSize: 9, marginTop: 4, lineHeight: 14 },
+  foodSelected: { paddingTop: 8 },
+  foodAttribution: { color: "#89938e", fontSize: 8, marginTop: 7 },
   macroRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 9 },
   macroLabel: { width: 57, color: "#74817a", fontSize: 10 },
   macroValue: { width: 40, color: "#485950", fontSize: 10, fontWeight: "700" },
