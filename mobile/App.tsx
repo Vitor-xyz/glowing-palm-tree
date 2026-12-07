@@ -1,10 +1,10 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
-  Alert, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView,
+  Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
-import { isSupabaseConfigured } from "./src/supabase";
+import { isSupabaseConfigured, supabase } from "./src/supabase";
 import type { Entry, EntryKind, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 
@@ -38,6 +38,8 @@ function App() {
   const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [profileUsername, setProfileUsername] = useState("");
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
@@ -55,6 +57,23 @@ function App() {
   const [foodSearchLoading, setFoodSearchLoading] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
   const [foodServings, setFoodServings] = useState("1");
+
+  const displayedUsername = profileUsername || user?.email?.split("@")[0] || "Athlete";
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !supabase) { setProfileUsername(""); setProfileAvatarUrl(""); return () => { active = false; }; }
+    void supabase.auth.getUser().then(async ({ data }) => {
+      const current = data.user ?? user;
+      const storedName = current.user_metadata?.username;
+      if (active) setProfileUsername(typeof storedName === "string" ? storedName : current.email?.split("@")[0] ?? "Athlete");
+      const avatarPath = current.user_metadata?.avatar_path;
+      if (typeof avatarPath !== "string" || !avatarPath) { if (active) setProfileAvatarUrl(""); return; }
+      const { data: signed, error } = await supabase.storage.from("avatars").createSignedUrl(avatarPath, 86400);
+      if (active) setProfileAvatarUrl(error ? "" : signed.signedUrl);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   const dayEntries = entries.filter((entry) => entry.date === date);
   const workouts = dayEntries.filter((entry) => entry.type !== "Meal");
@@ -340,7 +359,7 @@ function App() {
         <View style={styles.modalShade}><View style={styles.accountCard}>
           <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)}><Text style={styles.close}>×</Text></Pressable></View>
           {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
-          : user ? <View style={styles.notice}><Text style={styles.noticeTitle}>Signed in</Text><Text style={styles.noticeText}>{user.email}</Text><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
+          : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
           : <View>
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
@@ -468,6 +487,10 @@ const styles = StyleSheet.create({
   saveText: { color: "#fff", fontSize: 12, fontWeight: "700" },
   errorText: { color: "#a2473e", fontSize: 10, marginBottom: 10 },
   notice: { padding: 14, backgroundColor: "#f5f8f4", borderRadius: 10, gap: 8 },
+  profileRow: { flexDirection: "row", alignItems: "center", gap: 11 },
+  profileImage: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#e5eee6" },
+  profileFallback: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#d9eade", alignItems: "center", justifyContent: "center" },
+  profileFallbackText: { color: "#347a52", fontWeight: "800", fontSize: 15 },
   noticeTitle: { fontSize: 13, fontWeight: "800", color: "#2c4739" },
   noticeText: { fontSize: 11, lineHeight: 17, color: "#4f6257" },
   signOutButton: { alignSelf: "flex-start", marginTop: 3, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 8 },
