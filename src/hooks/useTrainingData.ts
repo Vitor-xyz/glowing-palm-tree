@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { entryToRow, rowToEntry, type Entry, type NewEntry, type TrainingEntryRow } from "../types/entry";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
@@ -19,16 +19,25 @@ function friendlyError(error: { message: string }) {
 }
 
 export function useTrainingData() {
-  const [entries, setEntries] = useState<Entry[]>(readLocalEntries);
+  const [localEntries, setLocalEntries] = useState<Entry[]>(readLocalEntries);
+  const [cloudEntries, setCloudEntries] = useState<Entry[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [loadingEntries, setLoadingEntries] = useState(false);
   const [message, setMessage] = useState("");
+  const activeUserId = useRef<string | null>(null);
+  const entries = user ? cloudEntries : localEntries;
 
   useEffect(() => {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+      const nextUser = session?.user ?? null;
+      if (activeUserId.current !== (nextUser?.id ?? null)) {
+        activeUserId.current = nextUser?.id ?? null;
+        setCloudEntries([]);
+        setLoadingEntries(Boolean(nextUser));
+      }
+      setUser(nextUser);
       setMessage("");
       setAuthReady(true);
     });
@@ -36,20 +45,15 @@ export function useTrainingData() {
   }, []);
 
   useEffect(() => {
-    if (isSupabaseConfigured && user) {
-      if (user) return;
-      return;
-    }
     try {
-      localStorage.setItem(storageKey, JSON.stringify(entries));
+      localStorage.setItem(storageKey, JSON.stringify(localEntries));
     } catch {
       setMessage("This browser could not save the latest entry.");
     }
-  }, [entries, user]);
+  }, [localEntries]);
 
   useEffect(() => {
     if (!supabase || !user) {
-      setEntries(readLocalEntries());
       setLoadingEntries(false);
       return;
     }
@@ -65,10 +69,17 @@ export function useTrainingData() {
         if (!active) return;
         if (error) {
           setMessage(friendlyError(error));
+          setCloudEntries([]);
         } else {
-          setEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
+          setCloudEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
           setMessage("Synced to your account");
         }
+        setLoadingEntries(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setMessage(error instanceof Error ? error.message : "Could not load your account entries.");
+        setCloudEntries([]);
         setLoadingEntries(false);
       });
 
@@ -120,7 +131,7 @@ export function useTrainingData() {
         .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
         .single();
       if (error) throw new Error(friendlyError(error));
-      setEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
+      setCloudEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
       setMessage("Saved to your account");
       return;
     }
@@ -129,7 +140,7 @@ export function useTrainingData() {
       ...entry,
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
     };
-    setEntries((current) => [...current, localEntry]);
+    setLocalEntries((current) => [...current, localEntry]);
     setMessage("Saved in this browser");
   }
 
@@ -137,8 +148,10 @@ export function useTrainingData() {
     if (supabase && user) {
       const { error } = await supabase.from("training_entries").delete().eq("id", id);
       if (error) throw new Error(friendlyError(error));
+      setCloudEntries((current) => current.filter((entry) => entry.id !== id));
+      return;
     }
-    setEntries((current) => current.filter((entry) => entry.id !== id));
+    setLocalEntries((current) => current.filter((entry) => entry.id !== id));
   }
 
   return {
