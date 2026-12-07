@@ -378,9 +378,9 @@ function App() {
           </section>}
           {kind === "Meal" && <div className="form-two-col">
             <label>Calories (kcal)<input type="number" min="0" step="1" value={calories} onChange={(event) => setCalories(event.target.value)} placeholder="450" /></label>
-            <label>Protein (g)<input type="number" min="0" step="1" value={protein} onChange={(event) => setProtein(event.target.value)} placeholder="25" /></label>
-            <label>Carbs (g)<input type="number" min="0" step="1" value={carbs} onChange={(event) => setCarbs(event.target.value)} placeholder="40" /></label>
-            <label>Fat (g)<input type="number" min="0" step="1" value={fat} onChange={(event) => setFat(event.target.value)} placeholder="15" /></label>
+            <label>Protein (g)<input type="number" min="0" step="0.1" value={protein} onChange={(event) => setProtein(event.target.value)} placeholder="25" /></label>
+            <label>Carbs (g)<input type="number" min="0" step="0.1" value={carbs} onChange={(event) => setCarbs(event.target.value)} placeholder="40" /></label>
+            <label>Fat (g)<input type="number" min="0" step="0.1" value={fat} onChange={(event) => setFat(event.target.value)} placeholder="15" /></label>
           </div>}
           <label>Notes <span className="optional">(optional)</span>
             <textarea value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Add any useful details" rows={3} />
