@@ -36,7 +36,7 @@ export function useTrainingData() {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || user) {
+    if (isSupabaseConfigured && user) {
       if (user) return;
       return;
     }
