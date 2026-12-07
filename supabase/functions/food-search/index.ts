@@ -83,7 +83,7 @@ Deno.serve(async (request) => {
       description: data.description,
       dataType: data.dataType,
       brandOwner: data.brandOwner ?? null,
-      basisAmount: branded ? 1 : 100,
+      basisAmount: 100,
       servingAmount: defaultServingAmount,
       servingUnit: defaultServingUnit,
       nutrients,
