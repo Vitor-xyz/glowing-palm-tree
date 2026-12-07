@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { entryToRow, rowToEntry, type Entry, type NewEntry, type TrainingEntryRow } from "./types";
 import { isSupabaseConfigured, Storage, supabase } from "./supabase";
@@ -19,52 +19,58 @@ function friendlyError(error: { message: string }) {
 }
 
 export function useTrainingData() {
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [localEntries, setLocalEntries] = useState<Entry[]>([]);
+  const [cloudEntries, setCloudEntries] = useState<Entry[]>([]);
+  const [localReady, setLocalReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [loadingEntries, setLoadingEntries] = useState(true);
   const [message, setMessage] = useState("");
+  const activeUserId = useRef<string | null>(null);
+  const entries = user ? cloudEntries : localEntries;
 
   useEffect(() => {
     let active = true;
-    if (!supabase) {
-      setAuthReady(true);
-      return () => { active = false; };
-    }
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    void readLocalEntries().then((saved) => {
       if (!active) return;
-      setUser(session?.user ?? null);
-      setMessage("");
-      setAuthReady(true);
+      setLocalEntries(saved);
+      setLocalReady(true);
+      setLoadingEntries(false);
     });
-    return () => {
-      active = false;
-      subscription.unsubscribe();
-    };
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
-    let active = true;
-    if (isSupabaseConfigured && user) return () => { active = false; };
-
-    void readLocalEntries().then((saved) => {
-      if (active) {
-        setEntries(saved);
-        setLoadingEntries(false);
+    if (!supabase) {
+      setAuthReady(true);
+      return;
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const nextUser = session?.user ?? null;
+      if (activeUserId.current !== (nextUser?.id ?? null)) {
+        activeUserId.current = nextUser?.id ?? null;
+        setCloudEntries([]);
+        setLoadingEntries(Boolean(nextUser));
       }
+      setUser(nextUser);
+      setMessage("");
+      setAuthReady(true);
     });
-    return () => { active = false; };
-  }, [user?.id]);
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
-    if (isSupabaseConfigured && user) return;
-    void Storage.setItem(storageKey, JSON.stringify(entries)).catch(() => {
+    if (!localReady) return;
+    void Storage.setItem(storageKey, JSON.stringify(localEntries)).catch(() => {
       setMessage("This phone could not save the latest entry.");
     });
-  }, [entries, user]);
+  }, [localEntries, localReady]);
 
   useEffect(() => {
-    if (!supabase || !user) return;
+    if (!supabase || !user) {
+      setLoadingEntries(false);
+      return;
+    }
     let active = true;
     setLoadingEntries(true);
     void supabase
@@ -76,10 +82,17 @@ export function useTrainingData() {
         if (!active) return;
         if (error) {
           setMessage(friendlyError(error));
+          setCloudEntries([]);
         } else {
-          setEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
+          setCloudEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
           setMessage("Synced to your account");
         }
+        setLoadingEntries(false);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setMessage(error instanceof Error ? error.message : "Could not load your account entries.");
+        setCloudEntries([]);
         setLoadingEntries(false);
       });
     return () => { active = false; };
@@ -130,16 +143,15 @@ export function useTrainingData() {
         .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
         .single();
       if (error) throw new Error(friendlyError(error));
-      setEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
+      setCloudEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
       setMessage("Saved to your account");
       return;
     }
-
     const localEntry: Entry = {
       ...entry,
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
     };
-    setEntries((current) => [...current, localEntry]);
+    setLocalEntries((current) => [...current, localEntry]);
     setMessage("Saved on this phone");
   }
 
@@ -147,8 +159,10 @@ export function useTrainingData() {
     if (supabase && user) {
       const { error } = await supabase.from("training_entries").delete().eq("id", id);
       if (error) throw new Error(friendlyError(error));
+      setCloudEntries((current) => current.filter((entry) => entry.id !== id));
+      return;
     }
-    setEntries((current) => current.filter((entry) => entry.id !== id));
+    setLocalEntries((current) => current.filter((entry) => entry.id !== id));
   }
 
   return {
