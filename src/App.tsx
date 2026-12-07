@@ -95,7 +95,7 @@ function App() {
     let list = section === "Training" ? entries.filter((entry) => entry.type !== "Meal")
       : section === "Nutrition" ? entries.filter((entry) => entry.type === "Meal")
       : selectedEntries;
-    if (section !== "Progress") list = list.filter((entry) => entry.date === selectedDate);
+    if (section === "Today" || section === "Nutrition") list = list.filter((entry) => entry.date === selectedDate);
     if (search.trim()) list = list.filter((entry) => (entry.title + " " + entry.detail).toLowerCase().includes(search.toLowerCase()));
     return [...list].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   }, [entries, section, selectedEntries, selectedDate, search]);
@@ -217,7 +217,7 @@ function App() {
               <h1>{sectionTitle[section]}</h1>
               <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>
             </div>
-            <button className="primary-button" onClick={() => openForm()}><Plus size={18} /> Add an entry</button>
+            <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>
           </section>
 
           {section !== "Progress" && <section className="stats-grid" aria-label="Selected day's summary">
