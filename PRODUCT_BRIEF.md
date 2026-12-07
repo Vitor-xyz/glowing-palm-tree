@@ -44,7 +44,7 @@ Center the first version on a **unified daily training log**. Make manual entry 
 - **Phone app:** React Native with Expo for iOS and Android.
 - **PC app:** A responsive React web app for desktop browsers. It can be packaged as a Windows app later if needed.
 - **Shared account and data:** Both apps should authenticate with the same backend API and read/write the same user records. A shared account does not require the phone and PC app to use the same UI framework.
-- **Backend:** Choose an authentication and database provider before implementing real account sync.
+- **Backend:** Supabase Auth and Postgres provide the shared account and training records, with row-level security for per-user access.
 - **Platform health integrations:** Treat Apple Health and Android Health Connect as a later phase; use platform-specific modules where required.
 
 ## Out of scope for the first release
@@ -57,7 +57,6 @@ Center the first version on a **unified daily training log**. Make manual entry 
 
 ## Open decisions
 
-- Which authentication and database provider should power shared accounts.
 - Which nutrition fields are essential for the intended users.
 - Whether users should import data from existing apps.
 - Unit preferences, privacy controls, and data export requirements.
