@@ -42,6 +42,7 @@ function App() {
   const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
   const [accountEmail, setAccountEmail] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
+  const [accountUsername, setAccountUsername] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
@@ -226,7 +227,7 @@ function App() {
     event.preventDefault();
     const success = accountMode === "signin"
       ? await signIn(accountEmail.trim(), accountPassword)
-      : await signUp(accountEmail.trim(), accountPassword);
+      : await signUp(accountEmail.trim(), accountPassword, accountUsername.trim());
     if (success && accountMode === "signin") setShowAccount(false);
   }
 
@@ -450,12 +451,13 @@ function App() {
             <strong>Signed in as {displayedName}</strong><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
-            <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>Username<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><label>Profile picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProfileFile(event.target.files?.[0] ?? null)} /></label>{profileFile && <span className="profile-file-name">Selected: {profileFile.name}</span>}{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
+            <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>Username<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><label>Profile picture (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProfileFile(event.target.files?.[0] ?? null)} /></label>{profileFile && <span className="profile-file-name">Selected: {profileFile.name}</span>}{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
             <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
             <label>Email<input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required /></label>
             <label>Password<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={8} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
+            {accountMode === "signup" && <label>Username<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label>}
             {message && <p className="form-error">{message}</p>}
             <p className="subheading">Sign in on both devices to see the same training log.</p>
             <button className="primary-button" type="submit" disabled={!authReady}>{accountMode === "signin" ? "Sign in" : "Create account"}</button>
