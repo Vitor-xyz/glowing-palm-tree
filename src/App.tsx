@@ -73,6 +73,7 @@ function App() {
   const totalProtein = meals.reduce((sum, entry) => sum + entry.protein, 0);
   const totalCarbs = meals.reduce((sum, entry) => sum + entry.carbs, 0);
   const totalFat = meals.reduce((sum, entry) => sum + entry.fat, 0);
+  const micronutrientTotals = meals.reduce<Record<string, number>>((totals, entry) => { for (const [name, value] of Object.entries(entry.nutrientData ?? {})) { if (!/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)) totals[name] = (totals[name] ?? 0) + value; } return totals; }, {});
 
   const visibleEntries = useMemo(() => {
     let list = section === "Training" ? entries.filter((entry) => entry.type !== "Meal")
@@ -338,6 +339,7 @@ function App() {
                   <div className="macro-line"><div><span className="macro-dot carbs" />Carbs</div><strong>{totalCarbs} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalCarbs, 100) + "%" }} /></div></div>
                   <div className="macro-line"><div><span className="macro-dot fats" />Fat</div><strong>{totalFat} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalFat, 100) + "%" }} /></div></div>
                 </div>
+                {!!Object.keys(micronutrientTotals).length && <details className="micro-totals"><summary>Micronutrient totals</summary><div>{Object.entries(micronutrientTotals).sort(([a],[b]) => a.localeCompare(b)).map(([name,value]) => <span key={name}>{name}: {Math.round(value * 100) / 100}</span>)}</div></details>}
                 <button className="nutrition-add" onClick={() => openForm("Meal")}><Plus size={15} /> Log food</button>
               </section>}
             </div>
@@ -371,7 +373,7 @@ function App() {
               <div className="food-search-row"><input value={foodQuery} onChange={(event) => setFoodQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchFoodDatabase(); } }} placeholder="Search foods, e.g. oats" /><button type="button" className="secondary-button" disabled={foodSearchLoading} onClick={() => void searchFoodDatabase()}>{foodSearchLoading ? "Searching…" : "Search"}</button></div>
             </label>
             {!!foodResults.length && <div className="food-results">{foodResults.map((food) => <button type="button" key={food.fdcId} onClick={() => void chooseFood(food)}><strong>{food.description}</strong><span>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</span></button>)}</div>}
-            {selectedFood && <div className="food-selection"><strong>{selectedFood.description}</strong><span>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</span><label>Servings<input type="number" min="0" step="0.25" value={foodServings} onChange={(event) => changeFoodServings(event.target.value)} /></label><small>Calories, macros, and available micronutrients update for this portion.</small><a href={"https://fdc.nal.usda.gov/food-details/" + selectedFood.fdcId + "/nutrients"} target="_blank" rel="noreferrer">View USDA food record</a></div>}
+            {selectedFood && <div className="food-selection"><strong>{selectedFood.description}</strong><span>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</span><label>Servings<input type="number" min="0" step="0.25" value={foodServings} onChange={(event) => changeFoodServings(event.target.value)} /></label><div className="food-nutrient-preview">{Object.entries(scaleNutrients(selectedFood, Number(foodServings) || 0)).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)).slice(0, 8).map(([name,value]) => <span key={name}>{name}: {value}</span>)}</div><a href={"https://fdc.nal.usda.gov/food-details/" + selectedFood.fdcId + "/nutrients"} target="_blank" rel="noreferrer">View USDA food record</a></div>}
             <p className="food-attribution">Food composition data from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central</a>.</p>
           </section>}
           {kind === "Meal" && <div className="form-two-col">
