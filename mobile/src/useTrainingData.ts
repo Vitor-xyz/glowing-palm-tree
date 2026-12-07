@@ -18,6 +18,18 @@ function friendlyError(error: { message: string }) {
   return error.message || "Something went wrong. Please try again.";
 }
 
+async function fetchCloudEntries(userId: string): Promise<Entry[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("training_entries")
+    .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
+    .eq("user_id", userId)
+    .order("entry_date", { ascending: false })
+    .order("entry_time", { ascending: false });
+  if (error) throw new Error(friendlyError(error));
+  return (data ?? []).map((row) => rowToEntry(row as TrainingEntryRow));
+}
+
 export function useTrainingData() {
   const [localEntries, setLocalEntries] = useState<Entry[]>([]);
   const [cloudEntries, setCloudEntries] = useState<Entry[]>([]);
@@ -73,31 +85,54 @@ export function useTrainingData() {
     }
     let active = true;
     setLoadingEntries(true);
-    void (async () => {
-      try {
-        const { data, error } = await supabase
-          .from("training_entries")
-          .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
-          .order("entry_date", { ascending: false })
-          .order("entry_time", { ascending: false });
+    const upsert = (row: TrainingEntryRow) => {
+      const entry = rowToEntry(row);
+      setCloudEntries((current) => [...current.filter((item) => item.id !== entry.id), entry]
+        .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)));
+    };
+    const channel = supabase
+      .channel("training-entries-" + user.id)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "training_entries", filter: "user_id=eq." + user.id }, (payload) => {
+        upsert(payload.new as TrainingEntryRow);
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "training_entries", filter: "user_id=eq." + user.id }, (payload) => {
+        upsert(payload.new as TrainingEntryRow);
+      })
+      .subscribe();
+
+    void fetchCloudEntries(user.id)
+      .then((loaded) => {
         if (!active) return;
-        if (error) {
-          setMessage(friendlyError(error));
-          setCloudEntries([]);
-        } else {
-          setCloudEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
-          setMessage("Synced to your account");
-        }
-      } catch (error) {
+        setCloudEntries(loaded);
+        setMessage("Synced to your account");
+      })
+      .catch((error: unknown) => {
         if (!active) return;
         setMessage(error instanceof Error ? error.message : "Could not load your account entries.");
         setCloudEntries([]);
-      } finally {
+      })
+      .finally(() => {
         if (active) setLoadingEntries(false);
-      }
-    })();
-    return () => { active = false; };
+      });
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
   }, [user?.id]);
+
+  async function refreshEntries() {
+    if (!supabase || !user) return;
+    setLoadingEntries(true);
+    try {
+      setCloudEntries(await fetchCloudEntries(user.id));
+      setMessage("Synced to your account");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not refresh your entries.");
+    } finally {
+      setLoadingEntries(false);
+    }
+  }
 
   async function signIn(email: string, password: string) {
     if (!supabase) {
@@ -182,6 +217,6 @@ export function useTrainingData() {
 
   return {
     entries, user, authReady, loadingEntries, message, localEntriesCount: localEntries.length,
-    setMessage, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry,
+    setMessage, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry, refreshEntries,
   };
 }
