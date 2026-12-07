@@ -29,7 +29,7 @@ function minutesLabel(minutes: number) {
 function n(value: string) { return Math.max(0, Number(value) || 0); }
 
 function App() {
-  const { entries, user, loadingEntries, message, signIn, signUp, signOut, addEntry, deleteEntry } = useTrainingData();
+  const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [date, setDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
@@ -138,6 +138,14 @@ function App() {
       ? await signIn(email.trim(), password)
       : await signUp(email.trim(), password);
     if (ok && accountMode === "signin") setShowAccount(false);
+  }
+
+  async function importLocalData() {
+    try {
+      await importLocalEntries();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not import local entries.");
+    }
   }
 
   function moveDate(days: number) {
@@ -276,7 +284,7 @@ function App() {
         <View style={styles.modalShade}><View style={styles.accountCard}>
           <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)}><Text style={styles.close}>×</Text></Pressable></View>
           {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
-          : user ? <View style={styles.notice}><Text style={styles.noticeTitle}>Signed in</Text><Text style={styles.noticeText}>{user.email}</Text><Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
+          : user ? <View style={styles.notice}><Text style={styles.noticeTitle}>Signed in</Text><Text style={styles.noticeText}>{user.email}</Text><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
           : <View>
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
