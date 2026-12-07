@@ -203,7 +203,7 @@ function App() {
       <View style={styles.screen}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.brand}>stride<Text style={styles.brandDot}>.</Text></Text>
+            <Text style={styles.brand}>Glowing Palm Tree</Text>
             <Text style={styles.headerDate}>{displayDate(date)}</Text>
           </View>
           <Pressable style={styles.accountPill} onPress={() => setShowAccount(true)}>
