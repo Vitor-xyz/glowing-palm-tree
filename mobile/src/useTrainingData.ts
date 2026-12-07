@@ -22,7 +22,7 @@ async function fetchCloudEntries(userId: string): Promise<Entry[]> {
   if (!supabase) return [];
   const { data, error } = await supabase
     .from("training_entries")
-    .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
+    .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises,nutrient_data,food_source,food_fdc_id")
     .eq("user_id", userId)
     .order("entry_date", { ascending: false })
     .order("entry_time", { ascending: false });
@@ -176,7 +176,7 @@ export function useTrainingData() {
       const { data, error } = await supabase
         .from("training_entries")
         .insert(entryToRow(entry, user.id))
-        .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
+        .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises,nutrient_data,food_source,food_fdc_id")
         .single();
       if (error) throw new Error(friendlyError(error));
       setCloudEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
@@ -196,7 +196,7 @@ export function useTrainingData() {
     const { data, error } = await supabase
       .from("training_entries")
       .insert(localEntries.map((entry) => entryToRow(entry, user.id)))
-      .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises");
+      .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises,nutrient_data,food_source,food_fdc_id");
     if (error) throw new Error(friendlyError(error));
     const imported = (data ?? []).map((row) => rowToEntry(row as TrainingEntryRow));
     setCloudEntries((current) => [...current, ...imported]);
