@@ -1,0 +1,402 @@
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  Alert, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView,
+  ScrollView, StyleSheet, Text, TextInput, View,
+} from "react-native";
+import { useTrainingData } from "./src/useTrainingData";
+import { isSupabaseConfigured } from "./src/supabase";
+import type { Entry, EntryKind, NewEntry } from "./src/types";
+
+type Section = "Today" | "Training" | "Nutrition" | "Progress";
+const kinds: EntryKind[] = ["Strength", "Run", "Ride", "Walk", "Meal"];
+const kindEmoji: Record<EntryKind, string> = {
+  Run: "🏃", Ride: "🚴", Walk: "🚶", Strength: "🏋️", Meal: "🥗",
+};
+
+function localDateKey(date = new Date()) {
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+function displayDate(date: string) {
+  return new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+}
+function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return rest + " min";
+  return rest ? hours + "h " + rest + "m" : hours + "h";
+}
+function n(value: string) { return Math.max(0, Number(value) || 0); }
+
+function App() {
+  const { entries, user, loadingEntries, message, signIn, signUp, signOut, addEntry, deleteEntry } = useTrainingData();
+  const [section, setSection] = useState<Section>("Today");
+  const [date, setDate] = useState(localDateKey());
+  const [showForm, setShowForm] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [formError, setFormError] = useState("");
+  const [kind, setKind] = useState<EntryKind>("Strength");
+  const [title, setTitle] = useState("");
+  const [detail, setDetail] = useState("");
+  const [time, setTime] = useState("12:00");
+  const [duration, setDuration] = useState("");
+  const [distance, setDistance] = useState("");
+  const [calories, setCalories] = useState("");
+  const [protein, setProtein] = useState("");
+  const [carbs, setCarbs] = useState("");
+  const [fat, setFat] = useState("");
+  const [exercises, setExercises] = useState("");
+
+  const dayEntries = entries.filter((entry) => entry.date === date);
+  const workouts = dayEntries.filter((entry) => entry.type !== "Meal");
+  const meals = dayEntries.filter((entry) => entry.type === "Meal");
+  const totals = {
+    minutes: workouts.reduce((sum, entry) => sum + entry.durationMinutes, 0),
+    calories: meals.reduce((sum, entry) => sum + entry.calories, 0),
+    protein: meals.reduce((sum, entry) => sum + entry.protein, 0),
+    carbs: meals.reduce((sum, entry) => sum + entry.carbs, 0),
+    fat: meals.reduce((sum, entry) => sum + entry.fat, 0),
+  };
+
+  const visibleEntries = useMemo(() => {
+    let list = section === "Training" ? entries.filter((entry) => entry.type !== "Meal")
+      : section === "Nutrition" ? entries.filter((entry) => entry.type === "Meal")
+      : dayEntries;
+    if (section === "Today" || section === "Nutrition") list = list.filter((entry) => entry.date === date);
+    return [...list].sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+  }, [entries, section, date, dayEntries]);
+
+  const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
+    const current = new Date(date + "T12:00:00");
+    current.setDate(current.getDate() - (6 - index));
+    const key = localDateKey(current);
+    return {
+      key,
+      label: current.toLocaleDateString(undefined, { weekday: "narrow" }),
+      minutes: entries.filter((entry) => entry.date === key && entry.type !== "Meal")
+        .reduce((sum, entry) => sum + entry.durationMinutes, 0),
+    };
+  });
+  const maxMinutes = Math.max(30, ...lastSevenDays.map((day) => day.minutes));
+
+  function openForm(next: EntryKind = section === "Nutrition" ? "Meal" : "Strength") {
+    setKind(next);
+    setTitle("");
+    setDetail("");
+    setTime(new Date().toTimeString().slice(0, 5));
+    setDuration("");
+    setDistance("");
+    setCalories("");
+    setProtein("");
+    setCarbs("");
+    setFat("");
+    setExercises("");
+    setFormError("");
+    setShowForm(true);
+  }
+
+  async function saveEntry() {
+    if (!title.trim()) {
+      setFormError("Add a name for this entry.");
+      return;
+    }
+    const entry: NewEntry = {
+      type: kind,
+      title: title.trim(),
+      date,
+      time: time || "12:00",
+      detail: detail.trim(),
+      durationMinutes: kind === "Meal" ? 0 : n(duration),
+      distanceKm: ["Run", "Ride", "Walk"].includes(kind) ? n(distance) : 0,
+      calories: kind === "Meal" ? n(calories) : 0,
+      protein: kind === "Meal" ? n(protein) : 0,
+      carbs: kind === "Meal" ? n(carbs) : 0,
+      fat: kind === "Meal" ? n(fat) : 0,
+      exercises: kind === "Strength" ? n(exercises) : 0,
+    };
+    try {
+      await addEntry(entry);
+      setShowForm(false);
+      setSection(kind === "Meal" ? "Nutrition" : "Today");
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "The entry could not be saved.");
+    }
+  }
+
+  function removeEntry(entry: Entry) {
+    Alert.alert("Delete entry?", "This will remove “" + entry.title + "” from your log.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => { void deleteEntry(entry.id); } },
+    ]);
+  }
+
+  async function submitAccount() {
+    const ok = accountMode === "signin"
+      ? await signIn(email.trim(), password)
+      : await signUp(email.trim(), password);
+    if (ok && accountMode === "signin") setShowAccount(false);
+  }
+
+  function moveDate(days: number) {
+    const next = new Date(date + "T12:00:00");
+    next.setDate(next.getDate() + days);
+    setDate(localDateKey(next));
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.screen}>
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.brand}>stride<Text style={styles.brandDot}>.</Text></Text>
+            <Text style={styles.headerDate}>{displayDate(date)}</Text>
+          </View>
+          <Pressable style={styles.accountPill} onPress={() => setShowAccount(true)}>
+            <Text style={styles.accountPillText}>{user ? "Synced" : "Account"}</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.dateBar}>
+          <Pressable style={styles.dateArrow} onPress={() => moveDate(-1)}><Text style={styles.arrowText}>‹</Text></Pressable>
+          <Text style={styles.dateLabel}>{displayDate(date)}</Text>
+          <Pressable style={styles.dateArrow} onPress={() => moveDate(1)}><Text style={styles.arrowText}>›</Text></Pressable>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.welcome}>
+            <View>
+              <Text style={styles.kicker}>{section.toUpperCase()}</Text>
+              <Text style={styles.title}>{section === "Today" ? "Your day, in motion." : section === "Training" ? "Training history" : section === "Nutrition" ? "Nutrition log" : "Your progress"}</Text>
+            </View>
+            <Pressable style={styles.addButton} onPress={() => openForm()}><Text style={styles.addButtonText}>＋ Log</Text></Pressable>
+          </View>
+
+          {section !== "Progress" && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statsRow}>
+            <Stat label="TRAINING" value={minutesLabel(totals.minutes)} sub={workouts.length + " workouts"} color="#e1f1e5" />
+            <Stat label="ENERGY IN" value={totals.calories.toLocaleString() + " kcal"} sub={meals.length + " meals"} color="#fff0e3" />
+            <Stat label="PROTEIN" value={totals.protein + " g"} sub={totals.carbs + " g carbs · " + totals.fat + " g fat"} color="#eeeafb" />
+          </ScrollView>}
+
+          {section === "Progress" ? (
+            <View style={styles.card}>
+              <Text style={styles.kicker}>LAST 7 DAYS</Text>
+              <Text style={styles.cardTitle}>Training time</Text>
+              <View style={styles.chart}>
+                {lastSevenDays.map((day) => <View style={styles.chartColumn} key={day.key}>
+                  <Text style={styles.chartValue}>{day.minutes ? day.minutes + "m" : ""}</Text>
+                  <View style={styles.chartTrack}><View style={[styles.chartFill, { height: Math.max(day.minutes ? 8 : 0, day.minutes / maxMinutes * 100) + "%" }]} /></View>
+                  <Text style={styles.chartLabel}>{day.label}</Text>
+                </View>)}
+              </View>
+              <Text style={styles.helper}>Log workouts to build your personal training history.</Text>
+            </View>
+          ) : (
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
+                <View><Text style={styles.kicker}>{section === "Nutrition" ? "MEALS" : section === "Training" ? "WORKOUTS" : "YOUR TIMELINE"}</Text><Text style={styles.cardTitle}>{section === "Today" ? "Today’s log" : section === "Training" ? "Training history" : "Food log"}</Text></View>
+                {section === "Today" && <Pressable onPress={() => setSection("Training")}><Text style={styles.link}>History ›</Text></Pressable>}
+              </View>
+              {loadingEntries ? <Text style={styles.emptyText}>Loading your log…</Text> : visibleEntries.length === 0 ? (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyEmoji}>✦</Text>
+                  <Text style={styles.emptyTitle}>Nothing logged yet</Text>
+                  <Text style={styles.emptyText}>Add a workout or meal to start building your log.</Text>
+                  <Pressable onPress={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Text style={styles.link}>＋ Add your first entry</Text></Pressable>
+                </View>
+              ) : visibleEntries.map((entry) => (
+                <View style={styles.entryRow} key={entry.id}>
+                  <View style={styles.entryIcon}><Text style={styles.entryEmoji}>{kindEmoji[entry.type]}</Text></View>
+                  <View style={styles.entryCopy}>
+                    <View style={styles.entryTitleRow}><Text style={styles.entryTitle} numberOfLines={1}>{entry.title}</Text><Text style={styles.entryType}>{entry.type}</Text></View>
+                    <Text style={styles.entryDetail} numberOfLines={2}>{entry.detail || [
+                      entry.durationMinutes ? minutesLabel(entry.durationMinutes) : "",
+                      entry.distanceKm ? entry.distanceKm + " km" : "",
+                      entry.calories ? entry.calories + " kcal" : "",
+                      entry.exercises ? entry.exercises + " exercises" : "",
+                    ].filter(Boolean).join(" · ") || "Logged"}{section === "Training" ? " · " + displayDate(entry.date) : ""}</Text>
+                  </View>
+                  <Pressable style={styles.deleteButton} onPress={() => removeEntry(entry)}><Text style={styles.deleteText}>×</Text></Pressable>
+                </View>
+              ))}
+              <Pressable style={styles.inlineAdd} onPress={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Text style={styles.link}>＋ Add entry</Text></Pressable>
+            </View>
+          )}
+
+          {section !== "Training" && section !== "Progress" && <View style={styles.card}>
+            <View style={styles.cardHeader}><View><Text style={styles.kicker}>FUEL & RECOVER</Text><Text style={styles.cardTitle}>Nutrition</Text></View><Text style={styles.foodTotal}>{totals.calories.toLocaleString()} kcal</Text></View>
+            <Macro label="Protein" value={totals.protein} color="#62a77b" />
+            <Macro label="Carbs" value={totals.carbs} color="#e1a15e" />
+            <Macro label="Fat" value={totals.fat} color="#8b7bbb" />
+            <Pressable style={styles.inlineAdd} onPress={() => openForm("Meal")}><Text style={styles.link}>＋ Log food</Text></Pressable>
+          </View>}
+          <Text style={styles.syncNote}>{message || (user ? "Synced to your account" : "Saved on this phone · sign in to sync with PC")}</Text>
+        </ScrollView>
+
+        <View style={styles.tabBar}>
+          {(["Today", "Training", "Nutrition", "Progress"] as Section[]).map((tab) => <Pressable key={tab} style={styles.tab} onPress={() => setSection(tab)}>
+            <Text style={[styles.tabIcon, section === tab && styles.tabActive]}>{tab === "Today" ? "◫" : tab === "Training" ? "⌁" : tab === "Nutrition" ? "◉" : "▥"}</Text>
+            <Text style={[styles.tabText, section === tab && styles.tabActive]}>{tab}</Text>
+          </Pressable>)}
+        </View>
+      </View>
+
+      <Modal visible={showForm} transparent animationType="slide" onRequestClose={() => setShowForm(false)}>
+        <KeyboardAvoidingView style={styles.modalShade} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}><View><Text style={styles.kicker}>QUICK LOG</Text><Text style={styles.modalTitle}>Add to your day</Text></View><Pressable onPress={() => setShowForm(false)}><Text style={styles.close}>×</Text></Pressable></View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              <Text style={styles.fieldLabel}>TYPE</Text>
+              <View style={styles.kindList}>{kinds.map((item) => <Pressable key={item} onPress={() => setKind(item)} style={[styles.kindChip, kind === item && styles.kindChipActive]}><Text style={styles.kindEmoji}>{kindEmoji[item]}</Text><Text style={[styles.kindText, kind === item && styles.kindTextActive]}>{item}</Text></Pressable>)}</View>
+              <Field label="NAME" value={title} onChangeText={setTitle} placeholder={kind === "Meal" ? "Breakfast" : "Workout name"} />
+              <Field label="TIME" value={time} onChangeText={setTime} placeholder="12:00" />
+              {kind !== "Meal" && <>
+                <Field label="DURATION (MINUTES)" value={duration} onChangeText={setDuration} placeholder="45" keyboardType="numeric" />
+                {["Run", "Ride", "Walk"].includes(kind) ? <Field label="DISTANCE (KM)" value={distance} onChangeText={setDistance} placeholder="5.0" keyboardType="decimal-pad" /> : <Field label="EXERCISES" value={exercises} onChangeText={setExercises} placeholder="6" keyboardType="numeric" />}
+              </>}
+              {kind === "Meal" && <>
+                <Field label="CALORIES (KCAL)" value={calories} onChangeText={setCalories} placeholder="450" keyboardType="numeric" />
+                <View style={styles.nutrientRow}>
+                  <Field label="PROTEIN (G)" value={protein} onChangeText={setProtein} placeholder="25" keyboardType="numeric" />
+                  <Field label="CARBS (G)" value={carbs} onChangeText={setCarbs} placeholder="40" keyboardType="numeric" />
+                  <Field label="FAT (G)" value={fat} onChangeText={setFat} placeholder="15" keyboardType="numeric" />
+                </View>
+              </>}
+              <Field label="NOTES (OPTIONAL)" value={detail} onChangeText={setDetail} placeholder="Add useful details" multiline />
+              {!!formError && <Text style={styles.errorText}>{formError}</Text>}
+              <Pressable style={styles.saveButton} onPress={() => void saveEntry()}><Text style={styles.saveText}>Save entry</Text></Pressable>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal visible={showAccount} transparent animationType="fade" onRequestClose={() => setShowAccount(false)}>
+        <View style={styles.modalShade}><View style={styles.accountCard}>
+          <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)}><Text style={styles.close}>×</Text></Pressable></View>
+          {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
+          : user ? <View style={styles.notice}><Text style={styles.noticeTitle}>Signed in</Text><Text style={styles.noticeText}>{user.email}</Text><Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
+          : <View>
+            <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
+            <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
+            <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
+            {!!message && <Text style={styles.errorText}>{message}</Text>}
+            <Text style={styles.helper}>Use the same account on your phone and PC.</Text>
+            <Pressable style={styles.saveButton} onPress={() => void submitAccount()}><Text style={styles.saveText}>{accountMode === "signin" ? "Sign in" : "Create account"}</Text></Pressable>
+          </View>}
+        </View></View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
+
+function Stat({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
+  return <View style={styles.statCard}><View style={[styles.statIcon, { backgroundColor: color }]}><Text>•</Text></View><Text style={styles.statLabel}>{label}</Text><Text style={styles.statValue}>{value}</Text><Text style={styles.statSub}>{sub}</Text></View>;
+}
+function Macro({ label, value, color }: { label: string; value: number; color: string }) {
+  return <View style={styles.macroRow}><Text style={styles.macroLabel}>{label}</Text><Text style={styles.macroValue}>{value} g</Text><View style={styles.macroTrack}><View style={[styles.macroFill, { width: Math.min(value, 100) + "%", backgroundColor: color }]} /></View></View>;
+}
+function Field(props: { label: string; value: string; onChangeText: (value: string) => void; placeholder?: string; keyboardType?: "default" | "numeric" | "decimal-pad" | "email-address"; autoCapitalize?: "none" | "sentences"; secureTextEntry?: boolean; multiline?: boolean }) {
+  return <View style={styles.field}><Text style={styles.fieldLabel}>{props.label}</Text><TextInput
+    style={[styles.input, props.multiline && styles.multiline]}
+    value={props.value} onChangeText={props.onChangeText} placeholder={props.placeholder}
+    placeholderTextColor="#a1aaa4" keyboardType={props.keyboardType ?? "default"}
+    autoCapitalize={props.autoCapitalize} secureTextEntry={props.secureTextEntry}
+    multiline={props.multiline} textAlignVertical={props.multiline ? "top" : "center"}
+  /></View>;
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#f5f4ef" },
+  screen: { flex: 1, backgroundColor: "#f5f4ef" },
+  header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 15, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  brand: { fontSize: 25, fontWeight: "800", color: "#183d35", letterSpacing: -1.3 },
+  brandDot: { color: "#64b887" },
+  headerDate: { fontSize: 11, color: "#85918b", marginTop: 3 },
+  accountPill: { paddingHorizontal: 13, paddingVertical: 9, backgroundColor: "#e5f1e7", borderRadius: 18 },
+  accountPillText: { color: "#39754f", fontSize: 11, fontWeight: "700" },
+  dateBar: { backgroundColor: "#fff", borderTopWidth: 1, borderBottomWidth: 1, borderColor: "#eceee8", flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, height: 45 },
+  dateArrow: { height: 32, width: 32, alignItems: "center", justifyContent: "center" },
+  arrowText: { fontSize: 26, lineHeight: 28, color: "#718078" },
+  dateLabel: { fontSize: 12, fontWeight: "600", color: "#4b5e53" },
+  content: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 20, gap: 14 },
+  welcome: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 1 },
+  kicker: { fontSize: 9, fontWeight: "800", letterSpacing: 1.1, color: "#89938e", marginBottom: 5 },
+  title: { fontSize: 21, fontWeight: "800", color: "#233c34", letterSpacing: -0.5 },
+  addButton: { backgroundColor: "#287451", borderRadius: 10, paddingHorizontal: 13, paddingVertical: 10 },
+  addButtonText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  statsRow: { gap: 10, paddingRight: 8 },
+  statCard: { width: 145, minHeight: 120, backgroundColor: "#fff", borderRadius: 13, padding: 14, borderWidth: 1, borderColor: "#edeee9" },
+  statIcon: { width: 25, height: 25, borderRadius: 8, justifyContent: "center", alignItems: "center", marginBottom: 8 },
+  statLabel: { fontSize: 8, color: "#89938e", letterSpacing: 0.8, fontWeight: "800" },
+  statValue: { fontSize: 19, color: "#263a33", fontWeight: "800", marginTop: 7 },
+  statSub: { fontSize: 9, color: "#849089", marginTop: 3 },
+  card: { backgroundColor: "#fff", borderRadius: 14, padding: 17, borderWidth: 1, borderColor: "#edeee9" },
+  cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  cardTitle: { fontSize: 16, fontWeight: "800", color: "#253c34" },
+  link: { fontSize: 11, fontWeight: "700", color: "#498064" },
+  entryRow: { minHeight: 63, flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: "#f0f1ed", gap: 10 },
+  entryIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#eff5ef", justifyContent: "center", alignItems: "center" },
+  entryEmoji: { fontSize: 16 },
+  entryCopy: { flex: 1 },
+  entryTitleRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  entryTitle: { fontSize: 12, fontWeight: "700", color: "#34443e", flexShrink: 1 },
+  entryType: { fontSize: 8, color: "#7f8983", backgroundColor: "#f4f5f2", paddingHorizontal: 6, paddingVertical: 3, borderRadius: 5 },
+  entryDetail: { fontSize: 9, color: "#89938d", marginTop: 4 },
+  deleteButton: { width: 28, height: 34, alignItems: "center", justifyContent: "center" },
+  deleteText: { color: "#9aa39d", fontSize: 22 },
+  inlineAdd: { alignItems: "center", paddingTop: 13 },
+  empty: { alignItems: "center", paddingVertical: 28, gap: 7 },
+  emptyEmoji: { fontSize: 22, color: "#63a880" },
+  emptyTitle: { fontSize: 13, fontWeight: "700", color: "#394b43" },
+  emptyText: { color: "#8a958e", fontSize: 10, lineHeight: 15, textAlign: "center" },
+  foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
+  macroRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 9 },
+  macroLabel: { width: 57, color: "#74817a", fontSize: 10 },
+  macroValue: { width: 40, color: "#485950", fontSize: 10, fontWeight: "700" },
+  macroTrack: { flex: 1, height: 5, borderRadius: 5, backgroundColor: "#eff1ed", overflow: "hidden" },
+  macroFill: { height: "100%", borderRadius: 5 },
+  chart: { height: 190, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-around", gap: 7, marginTop: 18, marginBottom: 12 },
+  chartColumn: { flex: 1, height: "100%", alignItems: "center", justifyContent: "flex-end", gap: 6 },
+  chartValue: { height: 12, fontSize: 8, color: "#88948d" },
+  chartTrack: { height: "78%", width: "68%", backgroundColor: "#f1f4ef", borderRadius: 7, justifyContent: "flex-end", overflow: "hidden" },
+  chartFill: { width: "100%", backgroundColor: "#69b98a", borderRadius: 7 },
+  chartLabel: { fontSize: 9, color: "#88948d" },
+  helper: { fontSize: 10, color: "#8a958e", lineHeight: 15, marginTop: 9 },
+  syncNote: { fontSize: 9, color: "#99a19c", textAlign: "center", marginTop: 0 },
+  tabBar: { minHeight: 62, paddingBottom: Platform.OS === "ios" ? 4 : 7, backgroundColor: "#fff", borderTopWidth: 1, borderColor: "#e7eae4", flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
+  tab: { alignItems: "center", justifyContent: "center", minWidth: 55, gap: 3 },
+  tabIcon: { fontSize: 16, color: "#8b9690" },
+  tabText: { fontSize: 9, color: "#8b9690", fontWeight: "600" },
+  tabActive: { color: "#347a52" },
+  modalShade: { flex: 1, backgroundColor: "#17241f77", justifyContent: "flex-end" },
+  modalCard: { maxHeight: "92%", backgroundColor: "#fff", borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 28 },
+  accountCard: { backgroundColor: "#fff", marginHorizontal: 20, borderRadius: 18, padding: 20 },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 14 },
+  modalTitle: { fontSize: 20, fontWeight: "800", color: "#253c34" },
+  close: { fontSize: 28, color: "#89938e", paddingHorizontal: 5 },
+  field: { marginBottom: 12, flex: 1 },
+  fieldLabel: { fontSize: 9, fontWeight: "800", letterSpacing: 0.7, color: "#75827a", marginBottom: 6 },
+  input: { minHeight: 42, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 9, paddingHorizontal: 11, fontSize: 12, color: "#34443e", backgroundColor: "#fff" },
+  multiline: { minHeight: 72, paddingTop: 10 },
+  kindList: { flexDirection: "row", flexWrap: "wrap", gap: 7, marginBottom: 13 },
+  kindChip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 9, paddingVertical: 8, borderRadius: 9, backgroundColor: "#f3f5f1", borderWidth: 1, borderColor: "#f3f5f1" },
+  kindChipActive: { backgroundColor: "#e7f3e9", borderColor: "#bbdcc3" },
+  kindEmoji: { fontSize: 12 },
+  kindText: { color: "#67756d", fontSize: 9, fontWeight: "600" },
+  kindTextActive: { color: "#347a52" },
+  nutrientRow: { flexDirection: "row", gap: 8 },
+  saveButton: { height: 45, borderRadius: 10, backgroundColor: "#287451", alignItems: "center", justifyContent: "center", marginTop: 5 },
+  saveText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  errorText: { color: "#a2473e", fontSize: 10, marginBottom: 10 },
+  notice: { padding: 14, backgroundColor: "#f5f8f4", borderRadius: 10, gap: 8 },
+  noticeTitle: { fontSize: 13, fontWeight: "800", color: "#2c4739" },
+  noticeText: { fontSize: 11, lineHeight: 17, color: "#4f6257" },
+  signOutButton: { alignSelf: "flex-start", marginTop: 3, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 8 },
+  signOutText: { fontSize: 11, color: "#53645b", fontWeight: "700" },
+  modeTabs: { flexDirection: "row", padding: 3, backgroundColor: "#f1f3ef", borderRadius: 9, marginBottom: 14 },
+  modeTab: { flex: 1, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 7 },
+  modeSelected: { backgroundColor: "#fff" },
+  modeText: { color: "#4b5e53", fontSize: 10, fontWeight: "700" },
+});
