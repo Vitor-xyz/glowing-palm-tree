@@ -59,6 +59,7 @@ function App() {
   const dayEntries = entries.filter((entry) => entry.date === date);
   const workouts = dayEntries.filter((entry) => entry.type !== "Meal");
   const meals = dayEntries.filter((entry) => entry.type === "Meal");
+  const micronutrientTotals = meals.reduce<Record<string, number>>((result, entry) => { for (const [name, value] of Object.entries(entry.nutrientData ?? {})) { if (!/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)) result[name] = (result[name] ?? 0) + value; } return result; }, {});
   const totals = {
     minutes: workouts.reduce((sum, entry) => sum + entry.durationMinutes, 0),
     calories: meals.reduce((sum, entry) => sum + entry.calories, 0),
@@ -282,6 +283,7 @@ function App() {
             <Macro label="Protein" value={totals.protein} color="#62a77b" />
             <Macro label="Carbs" value={totals.carbs} color="#e1a15e" />
             <Macro label="Fat" value={totals.fat} color="#8b7bbb" />
+            {!!Object.keys(micronutrientTotals).length && <View style={styles.microTotals}><Text style={styles.foodResultTitle}>Micronutrient totals</Text>{Object.entries(micronutrientTotals).sort(([a],[b]) => a.localeCompare(b)).map(([name,value]) => <Text key={name} style={styles.foodResultMeta}>{name}: {Math.round(value * 100) / 100}</Text>)}</View>}
             <Pressable style={styles.inlineAdd} onPress={() => openForm("Meal")}><Text style={styles.link}>＋ Log food</Text></Pressable>
           </View>}
           <Text style={styles.syncNote}>{message || (user ? "Synced to your account" : "Saved on this phone · sign in to sync with PC")}</Text>
@@ -315,7 +317,7 @@ function App() {
                   <Pressable style={styles.foodSearchButton} disabled={foodSearchLoading} onPress={() => void searchFoodDatabase()}><Text style={styles.foodSearchButtonText}>{foodSearchLoading ? "…" : "Search"}</Text></Pressable>
                 </View>
                 {foodResults.map((food) => <Pressable key={food.fdcId} style={styles.foodResult} onPress={() => void chooseFood(food)}><Text style={styles.foodResultTitle}>{food.description}</Text><Text style={styles.foodResultMeta}>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</Text></Pressable>)}
-                {selectedFood && <View style={styles.foodSelected}><Text style={styles.foodResultTitle}>{selectedFood.description}</Text><Text style={styles.foodResultMeta}>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</Text><Field label="SERVINGS" value={foodServings} onChangeText={changeFoodServings} placeholder="1" keyboardType="decimal-pad" /><Text style={styles.foodResultMeta}>Available micronutrients are saved with this portion.</Text></View>}
+                {selectedFood && <View style={styles.foodSelected}><Text style={styles.foodResultTitle}>{selectedFood.description}</Text><Text style={styles.foodResultMeta}>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</Text><Field label="SERVINGS" value={foodServings} onChangeText={changeFoodServings} placeholder="1" keyboardType="decimal-pad" /><Text style={styles.foodResultMeta}>Available micronutrients for this serving</Text>{Object.entries(scaleNutrients(selectedFood, n(foodServings))).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)).slice(0, 8).map(([name,value]) => <Text key={name} style={styles.foodResultMeta}>{name}: {value}</Text>)}</View>}
                 <Text style={styles.foodAttribution}>Food composition data from USDA FoodData Central.</Text>
               </View>}
               {kind === "Meal" && <>
@@ -424,6 +426,7 @@ const styles = StyleSheet.create({
   foodResultMeta: { color: "#7f8a84", fontSize: 9, marginTop: 4, lineHeight: 14 },
   foodSelected: { paddingTop: 8 },
   foodAttribution: { color: "#89938e", fontSize: 8, marginTop: 7 },
+  microTotals: { marginTop: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#edf0ea", gap: 3 },
   macroRow: { flexDirection: "row", alignItems: "center", marginTop: 12, gap: 9 },
   macroLabel: { width: 57, color: "#74817a", fontSize: 10 },
   macroValue: { width: 40, color: "#485950", fontSize: 10, fontWeight: "700" },
