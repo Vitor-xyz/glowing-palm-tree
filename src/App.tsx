@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import {
-  Activity, BarChart3, Bike, Check, ChevronDown, ChevronLeft, ChevronRight,
-  CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, LogOut, Plus,
+  Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
+  CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
   Search, Settings, Utensils, X
 } from "lucide-react";
 
@@ -15,6 +15,7 @@ const initialEntries: Entry[] = [
 ];
 
 const icons = { Run: Footprints, Strength: Dumbbell, Ride: Bike, Meal: Utensils };
+const weekDays: Array<[string, string, boolean]> = [["T","1",true],["W","2",true],["T","3",false],["F","4",true],["S","5",true],["S","6",false],["M","7",true]];
 
 function App() {
   const [section, setSection] = useState<Section>("Today");
@@ -24,7 +25,7 @@ function App() {
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
 
-  function saveEntry(event: React.FormEvent<HTMLFormElement>) {
+  function saveEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
     setEntries((current) => [{ type: kind, title: title.trim(), detail: detail.trim() || "Added just now", time: "Now" }, ...current]);
@@ -140,7 +141,7 @@ function App() {
 
           <section className="week-strip panel">
             <div className="week-intro"><p className="eyebrow">KEEP YOUR RHYTHM</p><h2>This week</h2><p>You’re building a steady routine.</p></div>
-            <div className="week-days">{[["T","1",true],["W","2",true],["T","3",false],["F","4",true],["S","5",true],["S","6",false],["M","7",true]].map(([day,date,done]) => <div className="week-day" key={date}><span>{day}</span><b className={done ? "day-circle done" : "day-circle"}>{done ? <Check size={14} /> : date}</b></div>)}</div>
+            <div className="week-days">{weekDays.map(([day,date,done]) => <div className="week-day" key={date}><span>{day}</span><b className={done ? "day-circle done" : "day-circle"}>{done ? <Check size={14} /> : date}</b></div>)}</div>
             <button className="week-link" onClick={() => setSection("Progress")}>See progress <ChevronRight size={15} /></button>
           </section>
           <footer className="sync-note"><span className="sync-pulse" /> Demo data shown · account sync will connect phone and PC records</footer>
