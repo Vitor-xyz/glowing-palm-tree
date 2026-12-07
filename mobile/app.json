@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "Training Hub",
+    "slug": "training-hub",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "scheme": "traininghub",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vitorxyz.traininghub"
+    },
+    "android": {
+      "package": "com.vitorxyz.traininghub"
+    }
+  }
+}
