@@ -53,12 +53,19 @@ Deno.serve(async (request) => {
     }
     const data = await response.json();
     if (body.action !== "detail") {
-      return json((data.foods ?? []).map((food: Record<string, unknown>) => ({
-        fdcId: food.fdcId,
-        description: food.description,
-        dataType: food.dataType,
-        brandOwner: food.brandOwner ?? null,
-      })));
+      return json((data.foods ?? []).map((food: Record<string, unknown>) => {
+        const nutrients = Array.isArray(food.foodNutrients) ? food.foodNutrients as Record<string, unknown>[] : [];
+        const energy = nutrients.find((item) => Number(item.nutrientId) === 1008)
+          ?? nutrients.find((item) => String(item.nutrientName ?? "").toLowerCase().includes("energy")
+            && String(item.unitName ?? "").toLowerCase() === "kcal");
+        return {
+          fdcId: food.fdcId,
+          description: food.description,
+          dataType: food.dataType,
+          brandOwner: food.brandOwner ?? null,
+          caloriesPer100g: energy ? Number(energy.value) || 0 : null,
+        };
+      }));
     }
 
     const branded = String(data.dataType ?? "").toLowerCase() === "branded";
