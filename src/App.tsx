@@ -7,6 +7,7 @@ import {
 import { useTrainingData } from "./hooks/useTrainingData";
 import { isSupabaseConfigured } from "./lib/supabase";
 import type { Entry, EntryKind } from "./types/entry";
+import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 
 type Section = "Today" | "Training" | "Nutrition" | "Progress";
 const iconFor: Record<EntryKind, typeof Activity> = {
@@ -55,6 +56,11 @@ function App() {
   const [exercises, setExercises] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [foodQuery, setFoodQuery] = useState("");
+  const [foodResults, setFoodResults] = useState<FoodSearchResult[]>([]);
+  const [foodSearchLoading, setFoodSearchLoading] = useState(false);
+  const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
+  const [foodServings, setFoodServings] = useState("1");
 
   const selectedEntries = useMemo(
     () => entries.filter((entry) => entry.date === selectedDate),
@@ -89,8 +95,43 @@ function App() {
     setCarbs("");
     setFat("");
     setExercises("");
+    setFoodQuery(""); setFoodResults([]); setSelectedFood(null); setFoodServings("1"); setFoodSearchLoading(false);
     setFormError("");
     setShowForm(true);
+  }
+
+  async function searchFoodDatabase() {
+    if (foodQuery.trim().length < 2) { setFormError("Enter at least two letters to search foods."); return; }
+    setFoodSearchLoading(true); setFormError("");
+    try { setFoodResults(await searchFoods(foodQuery.trim())); }
+    catch (error) { setFormError(error instanceof Error ? error.message : "Food search failed."); }
+    finally { setFoodSearchLoading(false); }
+  }
+
+  async function chooseFood(food: FoodSearchResult) {
+    setFoodSearchLoading(true); setFormError("");
+    try {
+      const detail = await getFoodDetail(food.fdcId);
+      setSelectedFood(detail); setFoodServings("1"); setFoodResults([]);
+      setTitle(detail.description);
+      const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(detail, id, fallback) * detail.servingAmount / detail.basisAmount * 10) / 10;
+      setCalories(String(Math.round(macro(1008, "Energy"))));
+      setProtein(String(macro(1003, "Protein")));
+      setCarbs(String(macro(1005, "Carbohydrate, by difference")));
+      setFat(String(macro(1004, "Total lipid (fat)")));
+    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not load food nutrients."); }
+    finally { setFoodSearchLoading(false); }
+  }
+
+  function changeFoodServings(value: string) {
+    setFoodServings(value);
+    if (!selectedFood) return;
+    const servings = Math.max(0, Number(value) || 0);
+    const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(selectedFood, id, fallback) * selectedFood.servingAmount / selectedFood.basisAmount * servings * 10) / 10;
+    setCalories(String(Math.round(macro(1008, "Energy"))));
+    setProtein(String(macro(1003, "Protein")));
+    setCarbs(String(macro(1005, "Carbohydrate, by difference")));
+    setFat(String(macro(1004, "Total lipid (fat)")));
   }
 
   async function saveEntry(event: FormEvent<HTMLFormElement>) {
@@ -111,6 +152,9 @@ function App() {
         carbs: kind === "Meal" ? numberValue(carbs) : 0,
         fat: kind === "Meal" ? numberValue(fat) : 0,
         exercises: kind === "Strength" ? numberValue(exercises) : 0,
+        nutrientData: kind === "Meal" && selectedFood ? scaleNutrients(selectedFood, numberValue(foodServings)) : {},
+        foodSource: kind === "Meal" && selectedFood ? "USDA FoodData Central" : undefined,
+        foodFdcId: kind === "Meal" && selectedFood ? selectedFood.fdcId : undefined,
       });
       setShowForm(false);
       setSection(kind === "Meal" ? "Nutrition" : "Today");
@@ -266,6 +310,8 @@ function App() {
                       <div className={"timeline-icon " + entry.type.toLowerCase()}><Icon size={17} /></div>
                       <div className="timeline-copy">
                         <div className="entry-heading"><strong>{entry.title}</strong><span className="entry-tag">{entry.type}</span></div>
+                        {entry.foodSource && <a className="food-source-link" href={"https://fdc.nal.usda.gov/food-details/" + entry.foodFdcId + "/nutrients"} target="_blank" rel="noreferrer">Source: USDA FoodData Central</a>}
+                        {!!entry.nutrientData && Object.keys(entry.nutrientData).length > 0 && <details className="micro-details"><summary>Micronutrient details</summary><div>{Object.entries(entry.nutrientData).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \(fat\))/i.test(name)).map(([name,value]) => <span key={name}>{name}: {value}</span>)}</div></details>}
                         <p>{entry.detail || [
                           entry.durationMinutes ? minutesLabel(entry.durationMinutes) : "",
                           entry.distanceKm ? entry.distanceKm + " km" : "",
@@ -320,6 +366,14 @@ function App() {
             <label>Duration (minutes)<input type="number" min="0" step="1" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder="45" /></label>
             {kind === "Run" || kind === "Ride" || kind === "Walk" ? <label>Distance (km)<input type="number" min="0" step="0.1" value={distance} onChange={(event) => setDistance(event.target.value)} placeholder="5.0" /></label> : <label>Exercises<input type="number" min="0" step="1" value={exercises} onChange={(event) => setExercises(event.target.value)} placeholder="6" /></label>}
           </div>}
+          {kind === "Meal" && <section className="food-picker">
+            <label>Find a food in USDA FoodData Central
+              <div className="food-search-row"><input value={foodQuery} onChange={(event) => setFoodQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchFoodDatabase(); } }} placeholder="Search foods, e.g. oats" /><button type="button" className="secondary-button" disabled={foodSearchLoading} onClick={() => void searchFoodDatabase()}>{foodSearchLoading ? "Searching…" : "Search"}</button></div>
+            </label>
+            {!!foodResults.length && <div className="food-results">{foodResults.map((food) => <button type="button" key={food.fdcId} onClick={() => void chooseFood(food)}><strong>{food.description}</strong><span>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</span></button>)}</div>}
+            {selectedFood && <div className="food-selection"><strong>{selectedFood.description}</strong><span>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</span><label>Servings<input type="number" min="0" step="0.25" value={foodServings} onChange={(event) => changeFoodServings(event.target.value)} /></label><small>Calories, macros, and available micronutrients update for this portion.</small><a href={"https://fdc.nal.usda.gov/food-details/" + selectedFood.fdcId + "/nutrients"} target="_blank" rel="noreferrer">View USDA food record</a></div>}
+            <p className="food-attribution">Food composition data from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central</a>.</p>
+          </section>}
           {kind === "Meal" && <div className="form-two-col">
             <label>Calories (kcal)<input type="number" min="0" step="1" value={calories} onChange={(event) => setCalories(event.target.value)} placeholder="450" /></label>
             <label>Protein (g)<input type="number" min="0" step="1" value={protein} onChange={(event) => setProtein(event.target.value)} placeholder="25" /></label>
