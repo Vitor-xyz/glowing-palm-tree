@@ -284,8 +284,8 @@ function App() {
           <button className="nav-item" onClick={() => setShowAccount(true)}><Settings size={18} /><span>Account & sync</span></button>
           <button className="nav-item"><CircleHelp size={18} /><span>Help & support</span></button>
           <button className="profile-card profile-button" onClick={() => setShowAccount(true)}>
-            <div className="avatar">{user ? (user.email?.slice(0, 1).toUpperCase() ?? "U") : "JD"}</div>
-            <div className="profile-copy"><strong>{user?.email ?? "Local profile"}</strong><span>{user ? "Synced account" : "Saved on this browser"}</span></div>
+            <div className="avatar">{profileAvatarUrl ? <img src={profileAvatarUrl} alt={displayedName + " profile"} /> : user ? displayedName.slice(0, 1).toUpperCase() : "JD"}</div>
+            <div className="profile-copy"><strong>{user ? displayedName : "Local profile"}</strong><span>{user ? "Synced account" : "Saved on this browser"}</span></div>
             <ChevronDown size={16} className="muted-icon" />
           </button>
         </div>
