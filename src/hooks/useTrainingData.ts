@@ -145,6 +145,20 @@ export function useTrainingData() {
     setMessage("Saved in this browser");
   }
 
+  async function importLocalEntries() {
+    if (!supabase || !user || localEntries.length === 0) return 0;
+    const { data, error } = await supabase
+      .from("training_entries")
+      .insert(localEntries.map((entry) => entryToRow(entry, user.id)))
+      .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises");
+    if (error) throw new Error(friendlyError(error));
+    const imported = (data ?? []).map((row) => rowToEntry(row as TrainingEntryRow));
+    setCloudEntries((current) => [...current, ...imported]);
+    setLocalEntries([]);
+    setMessage("Imported " + imported.length + " local entries to your account");
+    return imported.length;
+  }
+
   async function deleteEntry(id: string) {
     if (supabase && user) {
       const { error } = await supabase.from("training_entries").delete().eq("id", id);
@@ -156,7 +170,7 @@ export function useTrainingData() {
   }
 
   return {
-    entries, user, authReady, loadingEntries, message,
-    setMessage, signIn, signUp, signOut, addEntry, deleteEntry,
+    entries, user, authReady, loadingEntries, message, localEntriesCount: localEntries.length,
+    setMessage, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry,
   };
 }
