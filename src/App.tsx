@@ -1,29 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import {
   Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
   CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
   Search, Settings, Trash2, Utensils, X
 } from "lucide-react";
+import { useTrainingData } from "./hooks/useTrainingData";
+import { isSupabaseConfigured } from "./lib/supabase";
+import type { Entry, EntryKind } from "./types/entry";
 
-type EntryKind = "Run" | "Ride" | "Walk" | "Strength" | "Meal";
 type Section = "Today" | "Training" | "Nutrition" | "Progress";
-type Entry = {
-  id: string;
-  type: EntryKind;
-  title: string;
-  date: string;
-  time: string;
-  detail: string;
-  durationMinutes: number;
-  distanceKm: number;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  exercises: number;
-};
-
-const storageKey = "stride.training.entries.v1";
 const iconFor: Record<EntryKind, typeof Activity> = {
   Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
 };
@@ -31,15 +16,6 @@ const iconFor: Record<EntryKind, typeof Activity> = {
 function localDateKey(date = new Date()) {
   const offset = date.getTimezoneOffset();
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
-}
-
-function loadEntries(): Entry[] {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    return saved ? JSON.parse(saved) as Entry[] : [];
-  } catch {
-    return [];
-  }
 }
 
 function minutesLabel(minutes: number) {
@@ -57,10 +33,15 @@ function prettyDate(date: string) {
 }
 
 function App() {
+  const { entries, user, authReady, loadingEntries, message, setMessage, signIn, signUp, signOut, addEntry, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
-  const [entries, setEntries] = useState<Entry[]>(loadEntries);
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
+  const [showAccount, setShowAccount] = useState(false);
+  const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
   const [detail, setDetail] = useState("");
@@ -74,10 +55,6 @@ function App() {
   const [exercises, setExercises] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(entries));
-  }, [entries]);
 
   const selectedEntries = useMemo(
     () => entries.filter((entry) => entry.date === selectedDate),
@@ -112,35 +89,50 @@ function App() {
     setCarbs("");
     setFat("");
     setExercises("");
+    setFormError("");
     setShowForm(true);
   }
 
-  function saveEntry(event: FormEvent<HTMLFormElement>) {
+  async function saveEntry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim()) return;
     const numberValue = (value: string) => Math.max(0, Number(value) || 0);
-    const entry: Entry = {
-      id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
-      type: kind,
-      title: title.trim(),
-      date: selectedDate,
-      time: time || "12:00",
-      detail: detail.trim(),
-      durationMinutes: numberValue(duration),
-      distanceKm: numberValue(distance),
-      calories: kind === "Meal" ? numberValue(calories) : 0,
-      protein: kind === "Meal" ? numberValue(protein) : 0,
-      carbs: kind === "Meal" ? numberValue(carbs) : 0,
-      fat: kind === "Meal" ? numberValue(fat) : 0,
-      exercises: kind === "Strength" ? numberValue(exercises) : 0,
-    };
-    setEntries((current) => [...current, entry]);
-    setShowForm(false);
-    setSection(kind === "Meal" ? "Nutrition" : "Today");
+    try {
+      await addEntry({
+        type: kind,
+        title: title.trim(),
+        date: selectedDate,
+        time: time || "12:00",
+        detail: detail.trim(),
+        durationMinutes: kind === "Meal" ? 0 : numberValue(duration),
+        distanceKm: kind === "Run" || kind === "Ride" || kind === "Walk" ? numberValue(distance) : 0,
+        calories: kind === "Meal" ? numberValue(calories) : 0,
+        protein: kind === "Meal" ? numberValue(protein) : 0,
+        carbs: kind === "Meal" ? numberValue(carbs) : 0,
+        fat: kind === "Meal" ? numberValue(fat) : 0,
+        exercises: kind === "Strength" ? numberValue(exercises) : 0,
+      });
+      setShowForm(false);
+      setSection(kind === "Meal" ? "Nutrition" : "Today");
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "The entry could not be saved.");
+    }
   }
 
-  function deleteEntry(id: string) {
-    setEntries((current) => current.filter((entry) => entry.id !== id));
+  async function removeEntry(entry: Entry) {
+    try {
+      await deleteEntry(entry.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The entry could not be deleted.");
+    }
+  }
+
+  async function submitAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const success = accountMode === "signin"
+      ? await signIn(accountEmail.trim(), accountPassword)
+      : await signUp(accountEmail.trim(), accountPassword);
+    if (success && accountMode === "signin") setShowAccount(false);
   }
 
   function moveDate(days: number) {
@@ -186,13 +178,13 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item"><Settings size={18} /><span>Settings</span></button>
+          <button className="nav-item" onClick={() => setShowAccount(true)}><Settings size={18} /><span>Account & sync</span></button>
           <button className="nav-item"><CircleHelp size={18} /><span>Help & support</span></button>
-          <div className="profile-card">
-            <div className="avatar">JD</div>
-            <div className="profile-copy"><strong>Local profile</strong><span>Saved on this browser</span></div>
+          <button className="profile-card profile-button" onClick={() => setShowAccount(true)}>
+            <div className="avatar">{user ? (user.email?.slice(0, 1).toUpperCase() ?? "U") : "JD"}</div>
+            <div className="profile-copy"><strong>{user?.email ?? "Local profile"}</strong><span>{user ? "Synced account" : "Saved on this browser"}</span></div>
             <ChevronDown size={16} className="muted-icon" />
-          </div>
+          </button>
         </div>
       </aside>
 
@@ -207,6 +199,7 @@ function App() {
               <input aria-label="Choose date" type="date" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} />
               <button className="date-step" onClick={() => moveDate(1)} aria-label="Next day"><ChevronRight size={15} /></button>
             </div>
+            <button className="account-button" onClick={() => setShowAccount(true)}>{user ? "Synced" : "Set up sync"}</button>
           </div>
         </header>
 
@@ -258,10 +251,10 @@ function App() {
                   <button className="text-button" onClick={() => setSection(section === "Nutrition" ? "Today" : "Training")}>{section === "Today" ? "View history" : "Today"} <ChevronRight size={15} /></button>
                 </div>
                 <div className="timeline">
-                  {visibleEntries.length ? visibleEntries.map((entry) => {
+                  {loadingEntries ? <div className="empty-state"><strong>Loading your account…</strong></div> : visibleEntries.length ? visibleEntries.map((entry) => {
                     const Icon = iconFor[entry.type];
                     return <article className="timeline-item" key={entry.id}>
-                      <div className="timeline-time">{section === "Training" || section === "Nutrition" ? entry.date.slice(5) : entry.time}</div>
+                      <div className="timeline-time">{section === "Training" ? entry.date.slice(5) : entry.time}</div>
                       <div className={"timeline-icon " + entry.type.toLowerCase()}><Icon size={17} /></div>
                       <div className="timeline-copy">
                         <div className="entry-heading"><strong>{entry.title}</strong><span className="entry-tag">{entry.type}</span></div>
@@ -272,10 +265,11 @@ function App() {
                           entry.exercises ? entry.exercises + " exercises" : "",
                         ].filter(Boolean).join(" · ") || "Logged"}</p>
                       </div>
-                      <button className="delete-button" onClick={() => deleteEntry(entry.id)} aria-label={"Delete " + entry.title}><Trash2 size={15} /></button>
+                      <button className="delete-button" onClick={() => void removeEntry(entry)} aria-label={"Delete " + entry.title}><Trash2 size={15} /></button>
                     </article>;
                   }) : <div className="empty-state"><div className="empty-icon"><Activity size={20} /></div><strong>No entries yet</strong><span>Add a workout or meal to start building your log.</span><button className="text-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={15} /> Add your first entry</button></div>}
                 </div>
+                {message && <p className="inline-message">{message}</p>}
                 {section === "Today" && <button className="add-inline" onClick={() => openForm()}><Plus size={16} /> Add to this day</button>}
               </section>
 
@@ -295,12 +289,12 @@ function App() {
             </div>
           )}
 
-          <footer className="sync-note"><span className="sync-pulse" /> Saved in this browser · phone and PC account sync comes next</footer>
+          <footer className="sync-note"><span className="sync-pulse" /> {message || (user ? "Synced to your account" : "Saved in this browser · sign in to sync across devices")}</footer>
         </div>
       </main>
 
       {showForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
-        <form className="entry-modal entry-form" onSubmit={saveEntry}>
+        <form className="entry-modal entry-form" onSubmit={(event) => void saveEntry(event)}>
           <div className="modal-head"><div><p className="eyebrow">QUICK LOG</p><h2>Add to your day</h2></div><button type="button" className="icon-button" onClick={() => setShowForm(false)} aria-label="Close"><X size={18} /></button></div>
           <label>Entry type
             <select value={kind} onChange={(event) => setKind(event.target.value as EntryKind)}>
@@ -327,8 +321,29 @@ function App() {
           <label>Notes <span className="optional">(optional)</span>
             <textarea value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Add any useful details" rows={3} />
           </label>
+          {formError && <p className="form-error">{formError}</p>}
           <div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setShowForm(false)}>Cancel</button><button type="submit" className="primary-button"><Plus size={16} /> Save entry</button></div>
         </form>
+      </div>}
+
+      {showAccount && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAccount(false); }}>
+        <section className="entry-modal account-modal">
+          <div className="modal-head"><div><p className="eyebrow">PHONE + PC</p><h2>Account & sync</h2></div><button type="button" className="icon-button" onClick={() => setShowAccount(false)} aria-label="Close"><X size={18} /></button></div>
+          {!isSupabaseConfigured ? <div className="setup-notice">
+            <strong>Local mode is active</strong>
+            <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
+          </div> : user ? <div className="setup-notice">
+            <strong>Signed in</strong><p>{user.email}</p><p>Your entries are loading from your shared account. Local browser entries are kept on this device.</p>
+            <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
+          </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
+            <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
+            <label>Email<input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required /></label>
+            <label>Password<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={8} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
+            {message && <p className="form-error">{message}</p>}
+            <p className="subheading">Sign in on both devices to see the same training log.</p>
+            <button className="primary-button" type="submit" disabled={!authReady}>{accountMode === "signin" ? "Sign in" : "Create account"}</button>
+          </form>}
+        </section>
       </div>}
     </div>
   );
