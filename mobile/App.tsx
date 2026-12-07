@@ -110,7 +110,7 @@ function App() {
       time: time || "12:00",
       detail: detail.trim(),
       durationMinutes: kind === "Meal" ? 0 : n(duration),
-      distanceKm: ["Run", "Ride", "Walk"].includes(kind) ? n(distance) : 0,
+      distanceKm: (kind === "Run" || kind === "Ride" || kind === "Walk") ? n(distance) : 0,
       calories: kind === "Meal" ? n(calories) : 0,
       protein: kind === "Meal" ? n(protein) : 0,
       carbs: kind === "Meal" ? n(carbs) : 0,
@@ -129,7 +129,7 @@ function App() {
   function removeEntry(entry: Entry) {
     Alert.alert("Delete entry?", "This will remove “" + entry.title + "” from your log.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: () => { void deleteEntry(entry.id); } },
+      { text: "Delete", style: "destructive", onPress: () => { void deleteEntry(entry.id).catch(() => Alert.alert("Could not delete entry", "Please try again.")); } },
     ]);
   }
 
