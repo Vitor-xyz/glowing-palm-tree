@@ -73,12 +73,13 @@ export function useTrainingData() {
     }
     let active = true;
     setLoadingEntries(true);
-    void supabase
-      .from("training_entries")
-      .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
-      .order("entry_date", { ascending: false })
-      .order("entry_time", { ascending: false })
-      .then(({ data, error }) => {
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("training_entries")
+          .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises")
+          .order("entry_date", { ascending: false })
+          .order("entry_time", { ascending: false });
         if (!active) return;
         if (error) {
           setMessage(friendlyError(error));
@@ -87,14 +88,14 @@ export function useTrainingData() {
           setCloudEntries((data ?? []).map((row) => rowToEntry(row as TrainingEntryRow)));
           setMessage("Synced to your account");
         }
-        setLoadingEntries(false);
-      })
-      .catch((error: unknown) => {
+      } catch (error) {
         if (!active) return;
         setMessage(error instanceof Error ? error.message : "Could not load your account entries.");
         setCloudEntries([]);
-        setLoadingEntries(false);
-      });
+      } finally {
+        if (active) setLoadingEntries(false);
+      }
+    })();
     return () => { active = false; };
   }, [user?.id]);
 
