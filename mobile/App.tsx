@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: "#f5f4ef" },
   screen: { flex: 1, backgroundColor: "#f5f4ef" },
   header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 15, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  brand: { fontSize: 25, fontWeight: "800", color: "#183d35", letterSpacing: -1.3 },
+  brand: { fontSize: 17, fontWeight: "800", color: "#183d35", letterSpacing: -0.3 },
   brandDot: { color: "#64b887" },
   headerDate: { fontSize: 11, color: "#85918b", marginTop: 3 },
   accountPill: { paddingHorizontal: 13, paddingVertical: 9, backgroundColor: "#e5f1e7", borderRadius: 18 },
