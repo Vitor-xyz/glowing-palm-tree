@@ -40,12 +40,12 @@ Center the first version on a **unified daily training log**. Make manual entry 
 
 ## Recommended technology direction
 
-- **Language:** TypeScript.
-- **Mobile app:** React Native, starting with Expo, to build for iOS and Android from one codebase.
-- **Server:** Defer until accounts, sync, or sharing are needed. If needed, TypeScript can also be used for a Node.js API.
+- **Language:** TypeScript across the client apps.
+- **Phone app:** React Native with Expo for iOS and Android.
+- **PC app:** A responsive React web app for desktop browsers. It can be packaged as a Windows app later if needed.
+- **Shared account and data:** Both apps should authenticate with the same backend API and read/write the same user records. A shared account does not require the phone and PC app to use the same UI framework.
+- **Backend:** Choose an authentication and database provider before implementing real account sync.
 - **Platform health integrations:** Treat Apple Health and Android Health Connect as a later phase; use platform-specific modules where required.
-
-This is a starting recommendation. The choice should be revisited if the first target is web-only, if the team already knows another stack well, or if live GPS tracking becomes a first-release requirement.
 
 ## Out of scope for the first release
 
@@ -57,8 +57,7 @@ This is a starting recommendation. The choice should be revisited if the first t
 
 ## Open decisions
 
-- First target: iOS, Android, or both.
-- Whether users need accounts and cloud sync in the first release.
+- Which authentication and database provider should power shared accounts.
 - Which nutrition fields are essential for the intended users.
 - Whether users should import data from existing apps.
 - Unit preferences, privacy controls, and data export requirements.
