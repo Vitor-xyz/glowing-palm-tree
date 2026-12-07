@@ -204,12 +204,12 @@ function App() {
         if (!["image/jpeg", "image/png", "image/webp"].includes(profileFile.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
         if (profileFile.size > 5 * 1024 * 1024) throw new Error("Choose an image smaller than 5 MB.");
         const extension = profileFile.type === "image/jpeg" ? "jpg" : profileFile.type.split("/")[1];
-        const nextPath = user.id + "/avatar." + extension;
+        const nextPath = user.id + "/avatar";
         const { error: uploadError } = await supabase.storage.from("avatars").upload(nextPath, profileFile, { upsert: true, contentType: profileFile.type });
         if (uploadError) throw new Error(uploadError.message);
         avatarPath = nextPath;
       }
-      const { data, error } = await supabase.auth.updateUser({ data: { ...user.user_metadata, username, avatar_path: avatarPath } });
+      const { error } = await supabase.auth.updateUser({ data: { ...user.user_metadata, username, avatar_path: avatarPath } });
       if (error) throw new Error(error.message);
       setProfileUsername(username); setProfileFile(null);
       if (avatarPath) {
@@ -450,6 +450,7 @@ function App() {
             <strong>Signed in as {displayedName}</strong><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
+            <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>Username<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><label>Profile picture<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProfileFile(event.target.files?.[0] ?? null)} /></label>{profileFile && <span className="profile-file-name">Selected: {profileFile.name}</span>}{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
             <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
