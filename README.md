@@ -4,26 +4,31 @@ A TypeScript app for bringing endurance workouts, strength training, and nutriti
 
 ## PC app
 
-The responsive React and TypeScript app supports adding and deleting workouts and meals, browsing dates and training history, searching logs, and viewing daily totals and a seven-day training chart. It saves locally in the browser by default. When Supabase is configured, users can create an account and sync entries between clients.
+The responsive React and TypeScript app supports adding and deleting workouts and meals, browsing dates and training history, searching logs, and viewing daily totals and a seven-day training chart. Meal logging can search USDA FoodData Central and save the selected food’s portion, macro totals, available micronutrients, and source record. It saves locally in the browser by default. When Supabase is configured, users can create an account and sync entries between clients.
 
 ## Phone app
 
-The Expo + React Native app in `mobile/` supports the same daily workout and meal logging on Android and iOS. It saves locally on the phone and uses the same Supabase account and training entries table when configured.
+The Expo + React Native app in `mobile/` supports the same daily workout and meal logging on Android and iOS, including USDA food search and saved nutrient details. It saves locally on the phone and uses the same Supabase account and training entries table when configured.
 
 ## Start the PC app
 
 1. Install Node.js LTS.
 2. Run `npm install` from the repository root.
 3. Copy `.env.example` to `.env` and add a Supabase project URL and publishable key to enable shared accounts. Leave them blank to use local browser storage.
-4. Apply `supabase/migrations/202612070001_create_training_entries.sql` in the Supabase SQL editor.
-5. Run `npm run dev` and open the local address printed by Vite.
+4. Apply both SQL files in `supabase/migrations/` in order: `202612070001_create_training_entries.sql`, then `202612070002_add_food_nutrients.sql`.
+5. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), sign in and link your project. Get a free USDA API key from [FoodData Central](https://fdc.nal.usda.gov/api-key-signup.html), then store it as a server secret with `supabase secrets set USDA_FDC_API_KEY=your_key`.
+6. Deploy the secure lookup function with `supabase functions deploy food-search`.
+7. Run `npm run dev` and open the local address printed by Vite.
 
 ## Start the phone app
 
 1. Copy `mobile/.env.example` to `mobile/.env` with the same Supabase values (or leave them blank for local mode).
-2. In `mobile/`, run `npm install`.
-3. Run `npx expo start` and open the app in Expo Go on a phone or emulator.
+2. Apply the same two database migrations and deploy the `food-search` function as described above.
+3. In `mobile/`, run `npm install`.
+4. Run `npx expo start` and open the app in Expo Go on a phone or emulator.
 
 The web and phone clients keep local records separate from account records. When signed in, both use Supabase Auth and the same Postgres table; row-level security limits each account to its own entries.
+
+The USDA API key stays in Supabase’s function secrets and is never placed in either app’s `.env` file. Food search requires the app’s Supabase connection and the deployed function; manual meal entry remains available without it. USDA food composition data is sourced from [USDA FoodData Central](https://fdc.nal.usda.gov/).
 
 See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for product direction.
