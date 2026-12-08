@@ -31,7 +31,7 @@ function minutesLabel(minutes: number) {
 }
 function n(value: string) { return Math.max(0, Number(value) || 0); }
 
-function App() {
+export default function App() {
   const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [date, setDate] = useState(localDateKey());
