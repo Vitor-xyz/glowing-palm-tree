@@ -26,7 +26,7 @@ The Windows beta is unsigned. Windows may show an “unknown publisher” warnin
 1. Install Node.js LTS.
 2. Run `npm install` from the repository root.
 3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to a local `.env` file to enable shared accounts. Without them, the app uses local storage.
-4. Run all SQL migrations in `supabase/migrations/` in timestamp order. This creates training, nutrition, routine, and community data tables. In Supabase Auth URL settings, allow the web beta URL as a redirect.
+4. If this is a new Supabase project, run all SQL migrations in `supabase/migrations/` in timestamp order. If you already set up Glowing Palm Tree, run only the new migration you have not applied yet; for the community feed, run `202612080003_create_community.sql`. In Supabase Auth URL settings, allow the web beta URL as a redirect.
 5. To grant your account community moderator access, run this once in the Supabase SQL Editor after applying the community migration. Replace the email with the email you use to sign in:
    ```sql
    insert into public.community_moderators (user_id)
