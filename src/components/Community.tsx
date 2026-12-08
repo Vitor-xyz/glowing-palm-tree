@@ -1,0 +1,271 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { Heart, MessageCircle, ShieldAlert, ShieldCheck, Trash2, UserRoundX, Users } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import { supabase } from "../lib/supabase";
+
+type Post = {
+  id: string;
+  user_id: string;
+  username: string;
+  post_type: "general" | "training" | "nutrition";
+  body: string;
+  created_at: string;
+  reactionCount: number;
+  commentCount: number;
+  reacted: boolean;
+};
+type Comment = { id: string; user_id: string; username: string; body: string; created_at: string };
+type Report = {
+  id: string;
+  post_id: string;
+  reporter_id: string;
+  reason: string;
+  created_at: string;
+  community_posts: { username: string; body: string; status: string } | null;
+};
+type Block = { blocked_id: string; created_at: string };
+type Suspension = { user_id: string; reason: string; expires_at: string | null };
+
+function postTypeLabel(type: Post["post_type"]) {
+  return type === "training" ? "Training progress" : type === "nutrition" ? "Nutrition progress" : "General";
+}
+function relativeDate(value: string) {
+  return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+export function Community({ user, username, onSignIn }: { user: User | null; username: string; onSignIn: () => void }) {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [suspensions, setSuspensions] = useState<Suspension[]>([]);
+  const [comments, setComments] = useState<Record<string, Comment[]>>({});
+  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [reportDraft, setReportDraft] = useState("");
+  const [reportingPost, setReportingPost] = useState<string | null>(null);
+  const [openComments, setOpenComments] = useState<string | null>(null);
+  const [body, setBody] = useState("");
+  const [postType, setPostType] = useState<Post["post_type"]>("general");
+  const [isModerator, setIsModerator] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!user || !supabase) { setPosts([]); setIsModerator(false); return; }
+    let active = true;
+    const client = supabase;
+    async function load() {
+      const [postResult, moderatorResult, blockResult] = await Promise.all([
+        client.from("community_posts")
+          .select("id,user_id,username,post_type,body,created_at,community_reactions(user_id),community_comments(id)")
+          .eq("status", "published").order("created_at", { ascending: false }).limit(50),
+        client.from("community_moderators").select("user_id").eq("user_id", user.id).maybeSingle(),
+        client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", user.id),
+      ]);
+      if (!active) return;
+      if (postResult.error) { setMessage("Community is not ready yet. Apply the community database migration in Supabase."); return; }
+      const moderator = Boolean(moderatorResult.data);
+      setIsModerator(moderator);
+      setBlocks((blockResult.data ?? []) as Block[]);
+      const rows = (postResult.data ?? []) as unknown as Array<Record<string, unknown>>;
+      setPosts(rows.map((row) => {
+        const reactions = Array.isArray(row.community_reactions) ? row.community_reactions as Array<{ user_id: string }> : [];
+        const replies = Array.isArray(row.community_comments) ? row.community_comments as Array<{ id: string }> : [];
+        return {
+          id: String(row.id), user_id: String(row.user_id), username: String(row.username),
+          post_type: row.post_type as Post["post_type"], body: String(row.body), created_at: String(row.created_at),
+          reactionCount: reactions.length, commentCount: replies.length,
+          reacted: reactions.some((reaction) => reaction.user_id === user.id),
+        };
+      }));
+      if (moderator) {
+        const [reportResult, suspensionResult] = await Promise.all([
+          client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
+          client.from("community_suspensions").select("user_id,reason,expires_at").order("created_at", { ascending: false }),
+        ]);
+        if (!active) return;
+        setReports((reportResult.data ?? []) as unknown as Report[]);
+        setSuspensions((suspensionResult.data ?? []) as Suspension[]);
+      } else {
+        setReports([]);
+        setSuspensions([]);
+      }
+    }
+    void load().catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not load the community feed."); });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  async function refresh() {
+    if (!user || !supabase) return;
+    const client = supabase;
+    const { data, error } = await client.from("community_posts")
+      .select("id,user_id,username,post_type,body,created_at,community_reactions(user_id),community_comments(id)")
+      .eq("status", "published").order("created_at", { ascending: false }).limit(50);
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    setPosts(rows.map((row) => {
+      const reactions = Array.isArray(row.community_reactions) ? row.community_reactions as Array<{ user_id: string }> : [];
+      const replies = Array.isArray(row.community_comments) ? row.community_comments as Array<{ id: string }> : [];
+      return {
+        id: String(row.id), user_id: String(row.user_id), username: String(row.username),
+        post_type: row.post_type as Post["post_type"], body: String(row.body), created_at: String(row.created_at),
+        reactionCount: reactions.length, commentCount: replies.length,
+        reacted: reactions.some((reaction) => reaction.user_id === user.id),
+      };
+    }));
+  }
+
+  async function createPost(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !supabase || !body.trim()) return;
+    setBusy(true); setMessage("");
+    try {
+      const { error } = await supabase.from("community_posts").insert({
+        user_id: user.id, username, post_type: postType, body: body.trim(),
+      });
+      if (error) throw new Error(error.message);
+      setBody(""); setMessage("Your post is live for signed-in members."); await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not publish your post."); }
+    finally { setBusy(false); }
+  }
+
+  async function toggleReaction(post: Post) {
+    if (!user || !supabase) return;
+    setBusy(true); setMessage("");
+    try {
+      const result = post.reacted
+        ? await supabase.from("community_reactions").delete().eq("post_id", post.id).eq("user_id", user.id)
+        : await supabase.from("community_reactions").insert({ post_id: post.id, user_id: user.id });
+      if (result.error) throw new Error(result.error.message);
+      await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update reaction."); }
+    finally { setBusy(false); }
+  }
+
+  async function loadComments(postId: string) {
+    if (!supabase) return;
+    const { data, error } = await supabase.from("community_comments").select("id,user_id,username,body,created_at").eq("post_id", postId).order("created_at", { ascending: true });
+    if (error) throw new Error(error.message);
+    setComments((current) => ({ ...current, [postId]: (data ?? []) as Comment[] }));
+  }
+
+  async function toggleComments(postId: string) {
+    if (openComments === postId) { setOpenComments(null); return; }
+    setOpenComments(postId);
+    try { await loadComments(postId); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not load comments."); }
+  }
+
+  async function addComment(event: FormEvent<HTMLFormElement>, postId: string) {
+    event.preventDefault();
+    if (!user || !supabase) return;
+    const comment = (commentDrafts[postId] ?? "").trim();
+    if (!comment) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("community_comments").insert({ post_id: postId, user_id: user.id, username, body: comment });
+      if (error) throw new Error(error.message);
+      setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
+      await loadComments(postId); await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not post your comment."); }
+    finally { setBusy(false); }
+  }
+
+  async function reportPost(event: FormEvent<HTMLFormElement>, postId: string) {
+    event.preventDefault();
+    if (!user || !supabase || reportDraft.trim().length < 3) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("community_reports").insert({ post_id: postId, reporter_id: user.id, reason: reportDraft.trim() });
+      if (error) throw new Error(error.message);
+      setReportingPost(null); setReportDraft(""); setMessage("Report sent to the moderators.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not submit report."); }
+    finally { setBusy(false); }
+  }
+
+  async function blockMember(blockedId: string) {
+    if (!user || !supabase || !window.confirm("Block this member? Their posts will be hidden from your feed.")) return;
+    const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId });
+    if (error) { setMessage(error.message); return; }
+    setMessage("Member blocked."); window.location.reload();
+  }
+
+  async function unblockMember(blockedId: string) {
+    if (!user || !supabase) return;
+    const { error } = await supabase.from("community_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
+    if (error) { setMessage(error.message); return; }
+    setBlocks((current) => current.filter((block) => block.blocked_id !== blockedId));
+    await refresh();
+  }
+
+  async function hidePost(postId: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from("community_posts").update({ status: "hidden" }).eq("id", postId);
+    if (error) { setMessage(error.message); return; }
+    setMessage("Post hidden from the member feed."); await refresh();
+  }
+
+  async function deletePost(postId: string) {
+    if (!supabase || !window.confirm("Permanently remove this post and its comments?")) return;
+    const { error } = await supabase.from("community_posts").delete().eq("id", postId);
+    if (error) { setMessage(error.message); return; }
+    setMessage("Post removed."); await refresh();
+  }
+
+  async function reviewReport(reportId: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from("community_reports").update({ status: "reviewed" }).eq("id", reportId);
+    if (error) { setMessage(error.message); return; }
+    setReports((current) => current.filter((report) => report.id !== reportId));
+  }
+
+  async function suspendMember(memberId: string) {
+    if (!user || !supabase) return;
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    const { error } = await supabase.from("community_suspensions").upsert({
+      user_id: memberId, moderator_id: user.id, reason: "Posting paused by a moderator for 7 days.", expires_at: expiresAt,
+    });
+    if (error) { setMessage(error.message); return; }
+    setMessage("Member posting suspended for 7 days.");
+    setSuspensions((current) => [...current.filter((item) => item.user_id !== memberId), { user_id: memberId, reason: "Posting paused by a moderator for 7 days.", expires_at: expiresAt }]);
+  }
+
+  async function restoreMember(memberId: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from("community_suspensions").delete().eq("user_id", memberId);
+    if (error) { setMessage(error.message); return; }
+    setSuspensions((current) => current.filter((item) => item.user_id !== memberId));
+  }
+
+  if (!user) return <section className="panel community-join"><Users size={28}/><h2>Community</h2><p>Sign in to share training and nutrition progress with other members.</p><button className="primary-button" onClick={onSignIn}>Sign in to continue</button></section>;
+
+  return <section className="community-page">
+    <div className="community-heading"><div><p className="eyebrow">MEMBERS ONLY</p><h2>Community</h2><p className="subheading">Share progress, ask questions, and encourage other members.</p></div></div>
+    {!supabase && <div className="setup-notice"><strong>Connect an account to join.</strong><p>The community is available to signed-in members when Supabase sync is configured.</p></div>}
+    {supabase && <form className="panel community-composer" onSubmit={(event) => void createPost(event)}>
+      <label>Post progress<select value={postType} onChange={(event) => setPostType(event.target.value as Post["post_type"])}><option value="general">General</option><option value="training">Training progress</option><option value="nutrition">Nutrition progress</option></select></label>
+      <textarea maxLength={1200} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Share a win, a question, or something you learned…" aria-label="Write a community post" />
+      <div className="community-composer-footer"><small>{body.length}/1200</small><button className="primary-button" disabled={busy || !body.trim()} type="submit">{busy ? "Posting…" : "Share post"}</button></div>
+    </form>}
+    {message && <p className="inline-message" role="status">{message}</p>}
+    {isModerator && <section className="panel community-admin">
+      <div className="panel-heading"><div><p className="eyebrow">MODERATION</p><h2>Admin panel</h2></div><ShieldCheck size={20}/></div>
+      <h3>Open reports ({reports.length})</h3>
+      {!reports.length && <p className="community-muted">No open reports.</p>}
+      {reports.map((report) => <article className="community-report" key={report.id}><div><strong>{report.community_posts?.username ?? "Removed member"}’s post</strong><p>{report.reason}</p><small>{report.community_posts?.body}</small></div><div className="community-actions"><button className="secondary-button" onClick={() => void hidePost(report.post_id)}>Hide post</button><button className="secondary-button" onClick={() => void suspendMember(report.community_posts?.username === username ? user.id : posts.find((post) => post.id === report.post_id)?.user_id ?? "")}>Suspend 7 days</button><button className="secondary-button" onClick={() => void reviewReport(report.id)}>Resolve</button></div></article>)}
+      <h3>Suspended posting ({suspensions.length})</h3>
+      {suspensions.map((item) => <div className="community-suspension" key={item.user_id}><span>{item.user_id.slice(0, 8)} · {item.reason}</span><button className="text-button" onClick={() => void restoreMember(item.user_id)}>Restore</button></div>)}
+    </section>}
+    {isModerator && reports.map((report) => report.community_posts?.status === "hidden" ? null : null)}
+    <div className="community-feed">
+      {posts.map((post) => <article className="panel community-post" key={post.id}>
+        <div className="community-post-top"><div className="community-avatar">{post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {postTypeLabel(post.post_type)}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title="Block member" aria-label={"Block " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
+        <p className="community-post-body">{post.body}</p>
+        <div className="community-post-actions"><button className={post.reacted ? "community-action selected" : "community-action"} onClick={() => void toggleReaction(post)} disabled={busy}><Heart size={16}/>{post.reactionCount || "Like"}</button><button className="community-action" onClick={() => void toggleComments(post.id)}><MessageCircle size={16}/>{post.commentCount || "Comment"}</button>{post.user_id !== user.id && <button className="community-action report-button" onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><ShieldAlert size={15}/>Report</button>}{(isModerator || post.user_id === user.id) && <button className="community-action report-button" onClick={() => void deletePost(post.id)}><Trash2 size={15}/>Remove</button>}</div>
+        {reportingPost === post.id && <form className="community-inline-form" onSubmit={(event) => void reportPost(event, post.id)}><label>Why are you reporting this post?<textarea maxLength={500} required minLength={3} value={reportDraft} onChange={(event) => setReportDraft(event.target.value)}/></label><button className="secondary-button" disabled={busy}>Send report</button></form>}
+        {openComments === post.id && <div className="community-comments">{(comments[post.id] ?? []).map((comment) => <div className="community-comment" key={comment.id}><strong>{comment.username}</strong><p>{comment.body}</p></div>)}<form onSubmit={(event) => void addComment(event, post.id)}><input maxLength={600} value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [post.id]: event.target.value }))} placeholder="Write a comment…" aria-label="Write a comment"/><button className="secondary-button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()}>Reply</button></form></div>}
+      </article>)}
+      {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>No member posts yet</h3><p>Share the first training or nutrition update.</p></div>}
+    </div>
+    {!!blocks.length && <section className="panel community-blocks"><h3>Blocked members</h3>{blocks.map((block) => <div key={block.blocked_id}><span>Member {block.blocked_id.slice(0, 8)}</span><button className="text-button" onClick={() => void unblockMember(block.blocked_id)}>Unblock</button></div>)}</section>}
+  </section>;
+}
