@@ -230,6 +230,18 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     finally { setBusy(false); }
   }
 
+  async function reportComment(event: FormEvent<HTMLFormElement>, comment: Comment) {
+    event.preventDefault();
+    if (!user || !supabase || reportDraft.trim().length < 3) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("community_reports").insert({ post_id: null, comment_id: comment.id, reporter_id: user.id, reason: reportDraft.trim() });
+      if (error) throw new Error(error.message);
+      setReportingComment(null); setReportDraft(""); setMessage(t("Reply reported to the moderators."));
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("Could not report this reply.")); }
+    finally { setBusy(false); }
+  }
+
   async function blockMember(blockedId: string) {
     if (!user || !supabase || !window.confirm("Block this member? Their posts will be hidden from your feed.")) return;
     const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId });
