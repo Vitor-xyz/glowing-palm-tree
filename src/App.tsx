@@ -64,6 +64,7 @@ function prettyDate(date: string) {
 function App() {
   const { entries, user, authReady, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
+  const [theme, setTheme] = useState<"bright" | "dark">(() => { try { return localStorage.getItem("glowingPalmTree.theme") === "dark" ? "dark" : "bright"; } catch { return "bright"; } });
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -147,6 +148,8 @@ function App() {
   }, [foodQuery, showForm, kind, selectedFood]);
 
   const displayedName = profileUsername.trim() || user?.email?.split("@")[0] || "Athlete";
+
+  useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
 
   useEffect(() => {
     let active = true;
@@ -461,10 +464,10 @@ function App() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={theme === "dark" ? "app-shell theme-dark" : "app-shell"}>
       <aside className="sidebar">
         <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSection("Today"); }}>
-          <span className="brand-mark"><Activity size={21} strokeWidth={2.5} /></span>
+          <span className="brand-mark"><img src="/glowing-palm-tree-icon.png" alt="" /></span>
           <span>Glowing Palm Tree</span>
         </a>
         <div className="workspace-label">YOUR TRAINING</div>
@@ -703,6 +706,7 @@ function App() {
       {showAccount && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAccount(false); }}>
         <section className="entry-modal account-modal">
           <div className="modal-head"><div><p className="eyebrow">PHONE + PC</p><h2>Account & sync</h2></div><button type="button" className="icon-button" onClick={() => setShowAccount(false)} aria-label="Close"><X size={18} /></button></div>
+          <section className="appearance-setting"><div><strong>Appearance</strong><span>Choose your display mode.</span></div><div className="theme-options"><button type="button" className={theme === "bright" ? "selected" : ""} onClick={() => setTheme("bright")}>Bright</button><button type="button" className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}>Dark</button></div></section>
           {!isSupabaseConfigured ? <div className="setup-notice">
             <strong>Local mode is active</strong>
             <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
