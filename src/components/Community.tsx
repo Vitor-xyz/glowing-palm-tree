@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Heart, MessageCircle, ShieldAlert, ShieldCheck, Trash2, UserRoundX, Users } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
@@ -39,6 +39,8 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [suspensions, setSuspensions] = useState<Suspension[]>([]);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
+  const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
+  const avatarRequests = useRef(new Set<string>());
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [reportDraft, setReportDraft] = useState("");
   const [reportingPost, setReportingPost] = useState<string | null>(null);
@@ -49,8 +51,19 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
+  async function loadMemberAvatars(userIds: string[]) {
+    if (!supabase) return;
+    const ids = [...new Set(userIds)].filter((id) => !avatarRequests.current.has(id));
+    ids.forEach((id) => avatarRequests.current.add(id));
+    const pairs = await Promise.all(ids.map(async (id) => {
+      const { data, error } = await supabase!.storage.from("avatars").createSignedUrl(id + "/avatar", 3600);
+      return [id, error ? "" : data.signedUrl] as const;
+    }));
+    if (pairs.length) setAvatarUrls((current) => ({ ...current, ...Object.fromEntries(pairs) }));
+  }
+
   useEffect(() => {
-    if (!user || !supabase) { setPosts([]); setIsModerator(false); return; }
+    if (!user || !supabase) { setPosts([]); setAvatarUrls({}); avatarRequests.current.clear(); setIsModerator(false); return; }
     let active = true;
     const client = supabase;
     const signedInUser = user;
@@ -78,6 +91,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
           reacted: reactions.some((reaction) => reaction.user_id === signedInUser.id),
         };
       }));
+      void loadMemberAvatars(rows.map((row) => String(row.user_id)));
       if (moderator) {
         const [reportResult, suspensionResult] = await Promise.all([
           client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(user_id,username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
@@ -113,6 +127,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
         reacted: reactions.some((reaction) => reaction.user_id === user.id),
       };
     }));
+    void loadMemberAvatars(rows.map((row) => String(row.user_id)));
   }
 
   async function createPost(event: FormEvent<HTMLFormElement>) {
@@ -147,6 +162,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
     const { data, error } = await supabase.from("community_comments").select("id,user_id,username,body,created_at").eq("post_id", postId).order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
     setComments((current) => ({ ...current, [postId]: (data ?? []) as Comment[] }));
+    await loadMemberAvatars((data ?? []).map((comment) => String((comment as Comment).user_id)));
   }
 
   async function toggleComments(postId: string) {
@@ -168,6 +184,19 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
       setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
       await loadComments(postId); await refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not post your comment."); }
+    finally { setBusy(false); }
+  }
+
+  async function deleteComment(comment: Comment, postId: string) {
+    if (!supabase || !window.confirm("Remove this comment?")) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("community_comments").delete().eq("id", comment.id);
+      if (error) throw new Error(error.message);
+      setComments((current) => ({ ...current, [postId]: (current[postId] ?? []).filter((item) => item.id !== comment.id) }));
+      setMessage("Comment removed.");
+      await refresh();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not remove the comment."); }
     finally { setBusy(false); }
   }
 
@@ -259,11 +288,11 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
     </section>}
     <div className="community-feed">
       {posts.map((post) => <article className="panel community-post" key={post.id}>
-        <div className="community-post-top"><div className="community-avatar">{post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {postTypeLabel(post.post_type)}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title="Block member" aria-label={"Block " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
+        <div className="community-post-top"><div className="community-avatar">{avatarUrls[post.user_id] ? <img src={avatarUrls[post.user_id]} alt="" /> : post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {postTypeLabel(post.post_type)}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title="Block member" aria-label={"Block " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
         <p className="community-post-body">{post.body}</p>
         <div className="community-post-actions"><button className={post.reacted ? "community-action selected" : "community-action"} onClick={() => void toggleReaction(post)} disabled={busy}><Heart size={16}/>{post.reactionCount || "Like"}</button><button className="community-action" onClick={() => void toggleComments(post.id)}><MessageCircle size={16}/>{post.commentCount || "Comment"}</button>{post.user_id !== user.id && <button className="community-action report-button" onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><ShieldAlert size={15}/>Report</button>}{(isModerator || post.user_id === user.id) && <button className="community-action report-button" onClick={() => void deletePost(post.id)}><Trash2 size={15}/>Remove</button>}</div>
         {reportingPost === post.id && <form className="community-inline-form" onSubmit={(event) => void reportPost(event, post.id)}><label>Why are you reporting this post?<textarea maxLength={500} required minLength={3} value={reportDraft} onChange={(event) => setReportDraft(event.target.value)}/></label><button className="secondary-button" disabled={busy}>Send report</button></form>}
-        {openComments === post.id && <div className="community-comments">{(comments[post.id] ?? []).map((comment) => <div className="community-comment" key={comment.id}><strong>{comment.username}</strong><p>{comment.body}</p></div>)}<form onSubmit={(event) => void addComment(event, post.id)}><input maxLength={600} value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [post.id]: event.target.value }))} placeholder="Write a comment…" aria-label="Write a comment"/><button className="secondary-button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()}>Reply</button></form></div>}
+        {openComments === post.id && <div className="community-comments">{(comments[post.id] ?? []).map((comment) => <div className="community-comment" key={comment.id}><div className="community-comment-heading"><div className="community-avatar community-avatar-small">{avatarUrls[comment.user_id] ? <img src={avatarUrls[comment.user_id]} alt="" /> : comment.username.slice(0, 1).toUpperCase()}</div><strong>{comment.username}</strong>{(isModerator || comment.user_id === user.id) && <button className="community-icon-action" title="Remove comment" aria-label={"Remove comment by " + comment.username} onClick={() => void deleteComment(comment, post.id)}><Trash2 size={14}/></button>}</div><p>{comment.body}</p></div>)}<form onSubmit={(event) => void addComment(event, post.id)}><input maxLength={600} value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [post.id]: event.target.value }))} placeholder="Write a comment…" aria-label="Write a comment"/><button className="secondary-button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()}>Reply</button></form></div>}
       </article>)}
       {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>No member posts yet</h3><p>Share the first training or nutrition update.</p></div>}
     </div>
