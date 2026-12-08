@@ -5,12 +5,12 @@ import {
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { isSupabaseConfigured, supabase } from "./src/supabase";
+import { isSupabaseConfigured, supabase, Storage } from "./src/supabase";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
 
-type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises";
+type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines";
 const kinds: EntryKind[] = ["Strength", "Run", "Ride", "Walk", "Meal"];
 const kindEmoji: Record<EntryKind, string> = {
   Run: "🏃", Ride: "🚴", Walk: "🚶", Strength: "🏋️", Meal: "🥗",
@@ -31,6 +31,8 @@ function minutesLabel(minutes: number) {
 }
 function n(value: string) { return Math.max(0, Number(value) || 0); }
 
+type RoutineExercise = { exerciseId: string; name: string; target: string | null; equipment: string | null; plannedSets: number; plannedReps: number };
+type TrainingRoutine = { id: string; name: string; split: string; exercises: RoutineExercise[] };
 type ExerciseSetDraft = { weight: string; reps: string };
 type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
@@ -55,6 +57,89 @@ function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
   };
 }
 
+
+function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (routine: TrainingRoutine) => void }) {
+  const [routines, setRoutines] = useState<TrainingRoutine[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [split, setSplit] = useState("Custom");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<ExerciseSearchResult[]>([]);
+  const [draft, setDraft] = useState<RoutineExercise[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [ready, setReady] = useState(false);
+  const splits = ["Custom", "Push / Pull / Legs", "Upper / Lower", "Full Body", "Full Body Every Other Day", "Full Body x3"];
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        if (userId && supabase) {
+          const { data, error } = await supabase.from("training_routines").select("id,name,split,exercises").order("updated_at", { ascending: false });
+          if (error) throw error;
+          if (active) { setRoutines((data ?? []).map(row => ({ id:row.id as string,name:row.name as string,split:row.split as string,exercises:row.exercises as RoutineExercise[] }))); setReady(true); }
+        } else {
+          const saved = await Storage.getItem("glowingPalmTree.routines.v1");
+          if (active) { setRoutines(saved ? JSON.parse(saved) as TrainingRoutine[] : []); setReady(true); }
+        }
+      } catch (error) { if (active) { setReady(true); Alert.alert("Routines unavailable", error instanceof Error ? error.message : "Could not load routines."); } }
+    };
+    void load();
+    return () => { active = false; };
+  }, [userId]);
+  useEffect(() => {
+    if (userId || !ready) return;
+    void Storage.setItem("glowingPalmTree.routines.v1", JSON.stringify(routines)).catch(() => undefined);
+  }, [routines, userId, ready]);
+  useEffect(() => {
+    const term = query.trim();
+    if (!editing || term.length < 2) { setResults([]); setLoading(false); return; }
+    let active = true;
+    const timer = setTimeout(async () => {
+      setLoading(true);
+      try { const found = await searchExerciseDemos(term); if (active) setResults(found); }
+      catch { if (active) setResults([]); }
+      finally { if (active) setLoading(false); }
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [query, editing]);
+  async function save() {
+    if (name.trim().length < 2 || !draft.length) return;
+    setSaving(true);
+    try {
+      let routine: TrainingRoutine = { id:String(Date.now()),name:name.trim(),split,exercises:draft };
+      if (userId && supabase) {
+        const { data, error } = await supabase.from("training_routines").insert({ user_id:userId,name:routine.name,split:routine.split,exercises:routine.exercises }).select("id,name,split,exercises").single();
+        if (error) throw error;
+        routine = { id:data.id as string,name:data.name as string,split:data.split as string,exercises:data.exercises as RoutineExercise[] };
+      }
+      setRoutines(current => [routine,...current]); setEditing(false); setName(""); setDraft([]);
+    } catch (error) { Alert.alert("Could not save routine", error instanceof Error ? error.message : "Please try again."); }
+    finally { setSaving(false); }
+  }
+  async function remove(routine: TrainingRoutine) {
+    try {
+      if (userId && supabase) { const { error } = await supabase.from("training_routines").delete().eq("id",routine.id); if (error) throw error; }
+      setRoutines(current => current.filter(item => item.id !== routine.id));
+    } catch (error) { Alert.alert("Could not delete routine", error instanceof Error ? error.message : "Please try again."); }
+  }
+  return <View style={styles.card}>
+    <View style={styles.cardHeader}><View><Text style={styles.kicker}>BUILD YOUR TRAINING SPLIT</Text><Text style={styles.cardTitle}>Routines</Text></View><Pressable onPress={()=>{setName("");setSplit("Custom");setDraft([]);setQuery("");setEditing(true);}}><Text style={styles.link}>＋ Create</Text></Pressable></View>
+    <Text style={styles.helper}>Save your go-to workouts, then log the sets you complete.</Text>
+    {editing && <View style={styles.routineBuilder}>
+      <Text style={styles.fieldLabel}>ROUTINE NAME</Text><TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Push A" maxLength={80}/>
+      <Text style={styles.fieldLabel}>SPLIT</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{splits.map(item=><Pressable key={item} style={[styles.exerciseFilterChip,split===item&&styles.exerciseFilterChipActive]} onPress={()=>{setSplit(item);if(!name.trim()&&item!=="Custom")setName(item);}}><Text style={[styles.exerciseFilterText,split===item&&styles.exerciseFilterTextActive]}>{item}</Text></Pressable>)}</ScrollView>
+      <Text style={styles.fieldLabel}>FIND EXERCISES</Text><TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder="Search exercises" autoCapitalize="none"/>
+      {loading&&<Text style={styles.foodResultMeta}>Searching exercises…</Text>}
+      {results.slice(0,8).map(item=>{const added=draft.some(x=>x.exerciseId===item.id);return <View key={item.id} style={styles.foodResult}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[(item.primaryMuscles??[]).join(", ")||item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><Pressable disabled={added} onPress={()=>setDraft(current=>[...current,{exerciseId:item.id,name:item.name,target:(item.primaryMuscles??[]).join(", ")||item.target||null,equipment:item.equipment??null,plannedSets:3,plannedReps:8}])}><Text style={styles.link}>{added?"Added":"+ Add"}</Text></Pressable></View>})}
+      <Text style={styles.fieldLabel}>WORKOUT PLAN · {draft.length} EXERCISES · {draft.reduce((sum,item)=>sum+item.plannedSets,0)} SETS</Text>
+      {draft.map((item,index)=><View key={item.exerciseId} style={styles.routinePlanRow}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{index+1}. {item.name}</Text><Text style={styles.foodResultMeta}>{[item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><TextInput style={styles.routineNumberInput} value={String(item.plannedSets)} keyboardType="number-pad" onChangeText={value=>setDraft(current=>current.map(x=>x.exerciseId===item.exerciseId?{...x,plannedSets:Math.max(1,Math.min(12,Number(value)||1))}:x))}/><TextInput style={styles.routineNumberInput} value={String(item.plannedReps)} keyboardType="number-pad" onChangeText={value=>setDraft(current=>current.map(x=>x.exerciseId===item.exerciseId?{...x,plannedReps:Math.max(1,Math.min(100,Number(value)||1))}:x))}/><Pressable onPress={()=>setDraft(current=>current.filter(x=>x.exerciseId!==item.exerciseId))}><Text style={styles.link}>×</Text></Pressable></View>)}
+      <View style={styles.routineActions}><Pressable onPress={()=>setEditing(false)}><Text style={styles.link}>Cancel</Text></Pressable><Pressable style={styles.foodSearchButton} disabled={saving||name.trim().length<2||!draft.length} onPress={()=>void save()}><Text style={styles.foodSearchButtonText}>{saving?"Saving…":"Save routine"}</Text></Pressable></View>
+    </View>}
+    {routines.map(routine=><View key={routine.id} style={styles.routineCard}><View style={styles.cardHeader}><View><Text style={styles.kicker}>{routine.split.toUpperCase()}</Text><Text style={styles.foodResultTitle}>{routine.name}</Text></View><Pressable onPress={()=>void remove(routine)}><Text style={styles.deleteText}>×</Text></Pressable></View><Text style={styles.foodResultMeta}>{routine.exercises.length} exercises · {routine.exercises.reduce((sum,item)=>sum+item.plannedSets,0)} planned sets</Text>{routine.exercises.slice(0,4).map(item=><Text key={item.exerciseId} style={styles.foodResultMeta}>{item.name} · {item.plannedSets} × {item.plannedReps}</Text>)}<Pressable style={styles.foodSearchButton} onPress={()=>onStart(routine)}><Text style={styles.foodSearchButtonText}>Start workout</Text></Pressable></View>)}
+    {!routines.length&&!editing&&<View style={styles.empty}><Text style={styles.emptyTitle}>No routines saved yet</Text><Text style={styles.emptyText}>Create a Push/Pull/Legs, Upper/Lower, Full Body, or custom workout plan.</Text></View>}
+  </View>;
+}
 
 export default function App() {
   const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
@@ -98,7 +183,7 @@ export default function App() {
   const foodSearchRequest = useRef(0);
 
   useEffect(() => {
-    const libraryOpen = section === "Exercises" && !showForm;
+    const libraryOpen = (section === "Exercises" || section === "Routines") && !showForm;
     if ((!libraryOpen && (!showForm || kind !== "Strength")) || activeExerciseDemo) return;
     const query = exerciseQuery.trim();
     if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
@@ -388,18 +473,20 @@ export default function App() {
           <View style={styles.welcome}>
             <View>
               <Text style={styles.kicker}>{section.toUpperCase()}</Text>
-              <Text style={styles.title}>{section === "Today" ? "Your day, in motion." : section === "Training" ? "Training history" : section === "Nutrition" ? "Nutrition log" : "Your progress"}</Text>
+              <Text style={styles.title}>{section === "Today" ? "Your day, in motion." : section === "Training" ? "Training history" : section === "Nutrition" ? "Nutrition log" : section === "Routines" ? "Your workout routines" : "Your progress"}</Text>
             </View>
             <Pressable style={styles.addButton} onPress={() => openForm()}><Text style={styles.addButtonText}>＋ Log</Text></Pressable>
           </View>
 
-          {section !== "Progress" && section !== "Exercises" && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statsRow}>
+          {section !== "Progress" && section !== "Exercises" && section !== "Routines" && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statsRow}>
             <Stat label="TRAINING" value={minutesLabel(totals.minutes)} sub={workouts.length + " workouts"} color="#e1f1e5" />
             <Stat label="ENERGY IN" value={totals.calories.toLocaleString() + " kcal"} sub={meals.length + " meals"} color="#fff0e3" />
             <Stat label="PROTEIN" value={totals.protein + " g"} sub={totals.carbs + " g carbs · " + totals.fat + " g fat"} color="#eeeafb" />
           </ScrollView>}
 
-          {section === "Exercises" ? (
+          {section === "Routines" ? (
+            <RoutineScreen userId={user?.id ?? null} onStart={(routine) => { openForm("Strength"); setTitle(routine.name); setExercises(String(routine.exercises.length)); setWorkoutExercises(routine.exercises.map(item => ({ exerciseId:item.exerciseId,name:item.name,target:item.target,equipment:item.equipment,sets:Array.from({length:item.plannedSets},()=>({weight:"",reps:String(item.plannedReps)})) }))); }} />
+          ) : section === "Exercises" ? (
             <View style={styles.exerciseLibrary}>
               <Text style={styles.kicker}>MOVEMENT LIBRARY</Text><Text style={styles.cardTitle}>Find an exercise</Text><Text style={styles.helper}>Watch a demonstration and review the movement cues.</Text>
               <View style={styles.exerciseLibraryPanel}>
@@ -473,8 +560,8 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.tabBar}>
-          {(["Today", "Training", "Exercises", "Nutrition", "Progress"] as Section[]).map((tab) => <Pressable key={tab} style={styles.tab} onPress={() => setSection(tab)}>
-            <Text style={[styles.tabIcon, section === tab && styles.tabActive]}>{tab === "Today" ? "◫" : tab === "Training" ? "⌁" : tab === "Exercises" ? "🏋" : tab === "Nutrition" ? "◉" : "▥"}</Text>
+          {(["Today", "Training", "Routines", "Exercises", "Nutrition", "Progress"] as Section[]).map((tab) => <Pressable key={tab} style={styles.tab} onPress={() => setSection(tab)}>
+            <Text style={[styles.tabIcon, section === tab && styles.tabActive]}>{tab === "Today" ? "◫" : tab === "Training" ? "⌁" : tab === "Exercises" ? "🏋" : tab === "Routines" ? "▤" : tab === "Nutrition" ? "◉" : "▥"}</Text>
             <Text style={[styles.tabText, section === tab && styles.tabActive]}>{tab}</Text>
           </Pressable>)}
         </View>
@@ -581,6 +668,12 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
 }
 
 const styles = StyleSheet.create({
+  routineBuilder: { marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#edf0eb", gap: 9 },
+  routinePlanRow: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#eff1ed" },
+  routineNumberInput: { width: 42, height: 38, borderWidth: 1, borderColor: "#e5e9e3", borderRadius: 8, textAlign: "center", color: "#34443e", backgroundColor: "#fff" },
+  routineActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 12 },
+  routineCard: { marginTop: 12, padding: 14, borderWidth: 1, borderColor: "#e8ede7", borderRadius: 12, gap: 7, backgroundColor: "#fbfcfa" },
+
   safe: { flex: 1, backgroundColor: "#f5f4ef" },
   screen: { flex: 1, backgroundColor: "#f5f4ef" },
   header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 15, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
