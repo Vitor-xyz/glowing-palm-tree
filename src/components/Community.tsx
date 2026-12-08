@@ -139,7 +139,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
         user_id: user.id, username, post_type: postType, body: body.trim(),
       });
       if (error) throw new Error(error.message);
-      setBody(""); setMessage("Your post is live for signed-in members."); await refresh();
+      setBody(""); setMessage(t("Your post is live for signed-in members.")); await refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not publish your post."); }
     finally { setBusy(false); }
   }
@@ -207,7 +207,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     try {
       const { error } = await supabase.from("community_reports").insert({ post_id: postId, reporter_id: user.id, reason: reportDraft.trim() });
       if (error) throw new Error(error.message);
-      setReportingPost(null); setReportDraft(""); setMessage("Report sent to the moderators.");
+      setReportingPost(null); setReportDraft(""); setMessage(t("Report sent to the moderators."));
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not submit report."); }
     finally { setBusy(false); }
   }
@@ -217,7 +217,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId });
     if (error) { setMessage(error.message); return; }
     setBlocks((current) => [...current, { blocked_id: blockedId, created_at: new Date().toISOString() }]);
-    setMessage("Member blocked."); await refresh();
+    setMessage(t("Member blocked.")); await refresh();
   }
 
   async function unblockMember(blockedId: string) {
@@ -236,7 +236,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   }
 
   async function deletePost(postId: string) {
-    if (!supabase || !window.confirm("Permanently remove this post and its comments?")) return;
+    if (!supabase || !window.confirm(t("Permanently remove this post and its comments?"))) return;
     const { error } = await supabase.from("community_posts").delete().eq("id", postId);
     if (error) { setMessage(error.message); return; }
     setMessage("Post removed."); await refresh();
@@ -271,7 +271,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
 
   return <section className="community-page">
     <div className="community-heading"><div><p className="eyebrow">{t("MEMBERS ONLY")}</p><h2>{t("Community")}</h2><p className="subheading">{t("Share progress, ask questions, and encourage other members.")}</p></div></div>
-    {!supabase && <div className="setup-notice"><strong>{t("Connect an account to join.")}</strong><p>The community is available to signed-in members when Supabase sync is configured.</p></div>}
+    {!supabase && <div className="setup-notice"><strong>{t("Connect an account to join.")}</strong><p>{t("The community is available to signed-in members when Supabase sync is configured.")}</p></div>}
     {supabase && <form className="panel community-composer" onSubmit={(event) => void createPost(event)}>
       <label>{t("Post progress")}<select value={postType} onChange={(event) => setPostType(event.target.value as Post["post_type"])}><option value="general">{t("General")}</option><option value="training">{t("Training progress")}</option><option value="nutrition">{t("Nutrition progress")}</option></select></label>
       <textarea maxLength={1200} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder={t("Share a win, a question, or something you learned…")} aria-label="Write a community post" />
