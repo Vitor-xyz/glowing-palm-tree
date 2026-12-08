@@ -105,16 +105,19 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       }));
       void loadMemberAvatars(rows.map((row) => String(row.user_id)));
       if (moderator) {
-        const [reportResult, suspensionResult] = await Promise.all([
+        const [reportResult, suspensionResult, banResult] = await Promise.all([
           client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(user_id,username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
           client.from("community_suspensions").select("user_id,reason,expires_at").order("created_at", { ascending: false }),
+          client.from("community_bans").select("user_id,moderator_id,reason,created_at").order("created_at", { ascending: false }),
         ]);
         if (!active) return;
         setReports((reportResult.data ?? []) as unknown as Report[]);
         setSuspensions((suspensionResult.data ?? []) as Suspension[]);
+        if (banResult.error) setBanControlsReady(false);
+        else { setBanControlsReady(true); setBannedMembers((banResult.data ?? []) as CommunityBan[]); }
       } else {
         setReports([]);
-        setSuspensions([]);
+        setSuspensions([]); setBannedMembers([]);
       }
     }
     void load().catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not load the community feed."); });
