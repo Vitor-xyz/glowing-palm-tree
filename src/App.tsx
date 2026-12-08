@@ -575,7 +575,7 @@ function App() {
               <h1>{sectionTitle[section]}</h1>
               <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>
             </div>
-            <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>
+            {section !== "Community" && <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>}
           </section>
 
           {section !== "Progress" && section !== "Exercises" && section !== "Community" && <section className="stats-grid" aria-label="Selected day's summary">
