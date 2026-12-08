@@ -37,6 +37,7 @@ type ExerciseSetDraft = { weight: string; reps: string };
 type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
 type NutritionGoals = { calories: number; protein: number; carbs: number; fat: number };
+type BlockedCommunityMember = { blocked_id: string; username: string; created_at: string };
 
 function normalizeNutritionGoals(value: unknown): NutritionGoals {
   const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -174,6 +175,9 @@ function App() {
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
+  const [blockedMembers, setBlockedMembers] = useState<BlockedCommunityMember[]>([]);
+  const [blockedMembersLoading, setBlockedMembersLoading] = useState(false);
+  const [blockedMembersMessage, setBlockedMembersMessage] = useState("");
   const [accountMode, setAccountMode] = useState<"signin" | "signup">("signin");
   const [accountEmail, setAccountEmail] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
@@ -259,6 +263,20 @@ function App() {
 
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.language", language); } catch { /* local storage unavailable */ } }, [language]);
+
+  useEffect(() => {
+    if (!showAccount || !user || !supabase) { setBlockedMembers([]); setBlockedMembersMessage(""); return; }
+    let active = true;
+    setBlockedMembersLoading(true);
+    void supabase.from("community_blocks").select("blocked_id,username,created_at").eq("blocker_id", user.id).order("created_at", { ascending: false }).then(({ data, error }) => {
+      if (!active) return;
+      setBlockedMembersLoading(false);
+      if (error) { setBlockedMembersMessage(t("Could not load blocked members.") + " " + error.message); return; }
+      setBlockedMembers((data ?? []) as BlockedCommunityMember[]);
+      setBlockedMembersMessage("");
+    });
+    return () => { active = false; };
+  }, [showAccount, user?.id]);
 
   useEffect(() => {
     const saved = user?.user_metadata?.nutrition_goals;
@@ -609,6 +627,17 @@ function App() {
   const maxMinutes = Math.max(30, ...recentDays.map((day) => day.minutes));
   const exerciseProgress = getExerciseProgress(entries, activeExerciseDemo?.id ?? null);
   const exerciseChartMax = Math.max(1, ...exerciseProgress.points.map((point) => point.bestWeightKg));
+  async function unblockCommunityMember(blockedId: string) {
+    if (!user || !supabase) return;
+    setBlockedMembersLoading(true);
+    setBlockedMembersMessage("");
+    const { error } = await supabase.from("community_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
+    setBlockedMembersLoading(false);
+    if (error) { setBlockedMembersMessage(t("Could not unblock this member.") + " " + error.message); return; }
+    setBlockedMembers((current) => current.filter((member) => member.blocked_id !== blockedId));
+    setBlockedMembersMessage(t("Member unblocked."));
+  }
+
   const sectionTitle: Record<Section, string> = {
     Today: "Your day, in motion.",
     Training: "Training history",
@@ -887,6 +916,7 @@ function App() {
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
             <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>{t("Username")}<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><div className="profile-photo-field"><span className="profile-photo-label">Profile picture <span className="optional">{t("(optional)")}</span></span><div className="profile-photo-row">{(profileFilePreview || profileAvatarUrl) && <img className="profile-photo-preview" src={profileFilePreview || profileAvatarUrl} alt="Profile photo preview" />}<label className="photo-choose-button" htmlFor="profile-photo-input">{profileFile ? "Change photo" : "Choose photo"}</label><input id="profile-photo-input" className="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (!file) return; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setProfileMessage("Choose a JPG, PNG, or WebP image."); return; } if (file.size > 15 * 1024 * 1024) { setProfileMessage("Choose an image smaller than 15 MB."); return; } setProfileMessage(""); setProfileEditorFile(file); }} /></div>{profileFile && <span className="profile-file-name">{t("Photo cropped and ready to save.")}</span>}</div>{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
+            <section className="settings-blocked-members"><h3>{t("Blocked members")}</h3><p className="subheading">{t("Manage members you have blocked in the community.")}</p>{blockedMembersLoading && <p className="subheading">{t("Loading blocked members…")}</p>}{blockedMembersMessage && <p className="inline-message" role="status">{blockedMembersMessage}</p>}{!blockedMembersLoading && !blockedMembers.length && !blockedMembersMessage && <p className="subheading">{t("No blocked members.")}</p>}{blockedMembers.map((member) => <div className="blocked-member-setting" key={member.blocked_id}><span><strong>{member.username || t("Member")}</strong><small>{member.blocked_id}</small></span><button className="secondary-button" disabled={blockedMembersLoading} onClick={() => void unblockCommunityMember(member.blocked_id)}>{t("Unblock")}</button></div>)}</section>
             <button className="secondary-button" onClick={() => void signOut()}>{t("Sign out")}</button>
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>{t("Sign in")}</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>{t("Create account")}</button></div>
