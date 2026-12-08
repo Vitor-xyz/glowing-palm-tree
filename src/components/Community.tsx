@@ -70,20 +70,25 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   }
 
   useEffect(() => {
-    if (!user || !supabase) { setPosts([]); setAvatarUrls({}); avatarRequests.current.clear(); setIsModerator(false); return; }
+    if (!user || !supabase) { setPosts([]); setAvatarUrls({}); avatarRequests.current.clear(); setIsModerator(false); setIsBanned(false); setBanReason(""); setCommunityAccessReady(true); setBanControlsReady(false); setBannedMembers([]); return; }
+    setCommunityAccessReady(false);
     let active = true;
     const client = supabase;
     const signedInUser = user;
     async function load() {
-      const [postResult, moderatorResult, blockResult] = await Promise.all([
+      const [postResult, moderatorResult, blockResult, ownBanResult] = await Promise.all([
         client.from("community_posts")
           .select("id,user_id,username,post_type,body,created_at,community_reactions(user_id),community_comments(id)")
           .eq("status", "published").order("created_at", { ascending: false }).limit(50),
         client.from("community_moderators").select("user_id").eq("user_id", signedInUser.id).maybeSingle(),
         client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", signedInUser.id),
+        client.from("community_bans").select("user_id,reason,created_at").eq("user_id", signedInUser.id).maybeSingle(),
       ]);
       if (!active) return;
-      if (postResult.error) { setMessage("Community could not load: " + postResult.error.message); return; }
+      if (postResult.error) { setMessage("Community could not load: " + postResult.error.message); setCommunityAccessReady(true); return; }
+      if (ownBanResult.error) { setBanControlsReady(false); setIsBanned(false); setBanReason(""); }
+      else { setBanControlsReady(true); setIsBanned(Boolean(ownBanResult.data)); setBanReason(ownBanResult.data?.reason ?? ""); }
+      setCommunityAccessReady(true);
       const moderator = Boolean(moderatorResult.data);
       setIsModerator(moderator);
       setBlocks((blockResult.data ?? []) as Block[]);
