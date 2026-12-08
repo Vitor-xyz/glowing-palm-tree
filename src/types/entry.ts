@@ -1,5 +1,8 @@
 export type EntryKind = "Run" | "Ride" | "Walk" | "Strength" | "Meal";
 
+export type ExerciseSet = { weightKg: number; reps: number };
+export type ExerciseLog = { exerciseId: string; name: string; target?: string | null; equipment?: string | null; sets: ExerciseSet[] };
+
 export type Entry = {
   id: string;
   type: EntryKind;
@@ -17,6 +20,7 @@ export type Entry = {
   nutrientData?: Record<string, number>;
   foodSource?: string;
   foodFdcId?: number;
+  exerciseLogs?: ExerciseLog[];
 };
 
 export type NewEntry = Omit<Entry, "id">;
@@ -38,6 +42,7 @@ export type TrainingEntryRow = {
   nutrient_data?: Record<string, number> | null;
   food_source?: string | null;
   food_fdc_id?: number | null;
+  exercise_logs?: ExerciseLog[] | null;
 };
 
 export function rowToEntry(row: TrainingEntryRow): Entry {
@@ -58,6 +63,7 @@ export function rowToEntry(row: TrainingEntryRow): Entry {
     nutrientData: row.nutrient_data ?? {},
     foodSource: row.food_source ?? undefined,
     foodFdcId: row.food_fdc_id ?? undefined,
+    exerciseLogs: row.exercise_logs ?? [],
   };
 }
 
@@ -79,5 +85,6 @@ export function entryToRow(entry: NewEntry, userId: string) {
     nutrient_data: entry.nutrientData ?? {},
     food_source: entry.foodSource ?? null,
     food_fdc_id: entry.foodFdcId ?? null,
+    exercise_logs: entry.exerciseLogs ?? [],
   };
 }
