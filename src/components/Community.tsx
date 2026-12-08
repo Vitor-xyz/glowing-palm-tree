@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Heart, MessageCircle, ShieldAlert, ShieldCheck, Trash2, UserRoundX, Users } from "lucide-react";
+import { Heart, MessageCircle, ShieldAlert, ShieldCheck, Trash2, UserRoundX, Users, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
 
@@ -28,6 +28,7 @@ type Report = {
 type Suspension = { user_id: string; reason: string; expires_at: string | null };
 type CommunityBan = { user_id: string; username: string; moderator_id: string; reason: string; created_at: string };
 const bannedMessage = "(message deleted due to ban)";
+type BanTarget = { userId: string; username: string };
 
 function postTypeLabel(type: Post["post_type"]) {
   return type === "training" ? "Training progress" : type === "nutrition" ? "Nutrition progress" : "General";
@@ -44,6 +45,8 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   const [bannedMembers, setBannedMembers] = useState<CommunityBan[]>([]);
   const [isBanned, setIsBanned] = useState(false);
   const [banReason, setBanReason] = useState("");
+  const [banTarget, setBanTarget] = useState<BanTarget | null>(null);
+  const [banReasonDraft, setBanReasonDraft] = useState("");
   const [communityAccessReady, setCommunityAccessReady] = useState(false);
   const [banControlsReady, setBanControlsReady] = useState(false);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
@@ -265,16 +268,35 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     return bannedMembers.some((item) => item.user_id === memberId);
   }
 
-  async function banMember(memberId: string, memberName: string) {
-    if (!user || !supabase || memberId === user.id || !window.confirm(t("Ban this member from viewing and posting in the community?"))) return;
-    const ban: CommunityBan = { user_id: memberId, username: memberName, moderator_id: user.id, reason: t("Banned by moderator."), created_at: new Date().toISOString() };
+  function banMember(memberId: string, memberName: string) {
+    if (!user || !supabase || memberId === user.id) return;
+    setBanTarget({ userId: memberId, username: memberName });
+    setBanReasonDraft("");
+    setMessage("");
+  }
+
+  async function confirmBanMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !supabase || !banTarget) return;
+    const reason = banReasonDraft.trim();
+    if (reason.length < 3) return;
+    setBusy(true);
+    const ban: CommunityBan = { user_id: banTarget.userId, username: banTarget.username, moderator_id: user.id, reason, created_at: new Date().toISOString() };
     const { error } = await supabase.from("community_bans").insert(ban);
-    if (error) { setMessage(error.message); return; }
-    setBannedMembers((current) => [...current.filter((item) => item.user_id !== memberId), ban]);
-    setPosts((current) => current.map((post) => post.user_id === memberId ? { ...post, body: bannedMessage } : post));
-    setComments((current) => Object.fromEntries(Object.entries(current).map(([postId, items]) => [postId, items.map((item) => item.user_id === memberId ? { ...item, body: bannedMessage } : item)])));
+    if (error?.code === "23505") {
+      setMessage(t("This member is already banned."));
+      setBusy(false);
+      return;
+    }
+    if (error) { setMessage(error.message); setBusy(false); return; }
+    setBannedMembers((current) => [...current.filter((item) => item.user_id !== ban.user_id), ban]);
+    setPosts((current) => current.map((post) => post.user_id === ban.user_id ? { ...post, body: bannedMessage } : post));
+    setComments((current) => Object.fromEntries(Object.entries(current).map(([postId, items]) => [postId, items.map((item) => item.user_id === ban.user_id ? { ...item, body: bannedMessage } : item)])));
+    setBanTarget(null);
+    setBanReasonDraft("");
     setMessage(t("Member banned from the community."));
     await refresh();
+    setBusy(false);
   }
 
   async function unbanMember(memberId: string) {
@@ -361,5 +383,6 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       </article>)}
       {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>{t("No member posts yet")}</h3><p>{t("Share the first training or nutrition update.")}</p></div>}
     </div>
+    {banTarget && <div className="modal-backdrop community-ban-backdrop" onMouseDown={(event) => { if (!busy && event.target === event.currentTarget) { setBanTarget(null); setBanReasonDraft(""); } }}><section className="entry-modal community-ban-dialog" role="dialog" aria-modal="true" aria-labelledby="community-ban-title"><div className="modal-head"><div><p className="eyebrow">{t("MODERATION")}</p><h2 id="community-ban-title">{t("Ban from community")}</h2></div><button type="button" className="icon-button" disabled={busy} onClick={() => { setBanTarget(null); setBanReasonDraft(""); }} aria-label={t("Cancel")}><X size={18}/></button></div><div className="community-ban-target"><div className="community-avatar">{banTarget.username.slice(0, 1).toUpperCase()}</div><div><strong>{banTarget.username}</strong><small>{banTarget.userId}</small></div></div><p className="community-ban-description">{t("This member will lose access to the community. Their posts and replies will be replaced with a notice.")}</p><form className="community-ban-form" onSubmit={(event) => void confirmBanMember(event)}><label>{t("Reason for ban")}<textarea value={banReasonDraft} onChange={(event) => setBanReasonDraft(event.target.value)} placeholder={t("e.g. Repeated harassment or spam")} minLength={3} maxLength={500} required rows={4} /></label><small className="community-ban-hint">{t("The reason is saved with the ban and shown to the member.")}</small>{message && <p className="form-error" role="alert">{message}</p>}<div className="modal-actions"><button type="button" className="secondary-button" disabled={busy} onClick={() => { setBanTarget(null); setBanReasonDraft(""); }}>{t("Cancel")}</button><button type="submit" className="primary-button" disabled={busy || banReasonDraft.trim().length < 3}><ShieldAlert size={15}/>{busy ? t("Saving…") : t("Ban member")}</button></div></form></section></div>}
   </section>;
 }
