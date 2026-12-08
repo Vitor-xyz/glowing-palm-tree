@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useTrainingData } from "./hooks/useTrainingData";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
-import type { Entry, EntryKind } from "./types/entry";
+import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
 
@@ -25,6 +25,29 @@ function minutesLabel(minutes: number) {
   const rest = minutes % 60;
   if (hours === 0) return rest + " min";
   return rest ? hours + "h " + rest + "m" : hours + "h";
+}
+
+
+type ExerciseSetDraft = { weight: string; reps: string };
+type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
+type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
+
+function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
+  const sessions: ExerciseSession[] = exerciseId ? entries.flatMap((entry) => (entry.exerciseLogs ?? [])
+    .filter((exercise) => exercise.exerciseId === exerciseId && exercise.sets.some((set) => set.reps > 0))
+    .map((exercise) => ({ entry, exercise })))
+    .sort((a, b) => (b.entry.date + b.entry.time).localeCompare(a.entry.date + a.entry.time)) : [];
+  const sets = sessions.flatMap(({ entry, exercise }) => exercise.sets
+    .filter((set) => set.reps > 0)
+    .map((set) => ({ date: entry.date, title: entry.title, weightKg: set.weightKg, reps: set.reps })));
+  const pointsByDate = new Map<string, number>();
+  for (const set of sets) pointsByDate.set(set.date, Math.max(pointsByDate.get(set.date) ?? 0, set.weightKg));
+  const points = [...pointsByDate.entries()].map(([date, bestWeightKg]) => ({ date, bestWeightKg })).sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    sessions, sets, points,
+    bestWeightKg: sets.reduce((best, set) => Math.max(best, set.weightKg), 0),
+    estimatedOneRepMaxKg: sets.reduce((best, set) => Math.max(best, set.weightKg > 0 ? set.weightKg * (1 + set.reps / 30) : 0), 0),
+  };
 }
 
 function prettyDate(date: string) {
@@ -65,7 +88,7 @@ function App() {
   const [exerciseResults, setExerciseResults] = useState<ExerciseSearchResult[]>([]);
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
-  const [workoutExercises, setWorkoutExercises] = useState<ExerciseSearchResult[]>([]);
+  const [workoutExercises, setWorkoutExercises] = useState<WorkoutExerciseDraft[]>([]);
   const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
   const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
   const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
@@ -178,16 +201,46 @@ function App() {
   }
 
   function addExerciseToWorkout() {
-    if (!activeExerciseDemo || workoutExercises.some((item) => item.id === activeExerciseDemo.id)) return;
-    const next = [...workoutExercises, activeExerciseDemo];
+    if (!activeExerciseDemo || workoutExercises.some((item) => item.exerciseId === activeExerciseDemo.id)) return;
+    const next = [...workoutExercises, {
+      exerciseId: activeExerciseDemo.id, name: activeExerciseDemo.name,
+      target: activeExerciseDemo.primaryMuscles.join(", ") || activeExerciseDemo.target || null,
+      equipment: activeExerciseDemo.equipment ?? null,
+      sets: [{ weight: "", reps: "" }],
+    }];
     setWorkoutExercises(next);
     setExercises(String(next.length));
   }
 
-  function removeExerciseFromWorkout(id: string) {
-    const next = workoutExercises.filter((item) => item.id !== id);
+  function startWorkoutWithExercise() {
+    if (!activeExerciseDemo) return;
+    const demo = activeExerciseDemo;
+    openForm("Strength");
+    setTitle("Strength training");
+    setWorkoutExercises([{ exerciseId: demo.id, name: demo.name, target: demo.primaryMuscles.join(", ") || demo.target || null, equipment: demo.equipment ?? null, sets: [{ weight: "", reps: "" }] }]);
+    setExercises("1");
+  }
+
+  function removeExerciseFromWorkout(exerciseId: string) {
+    const next = workoutExercises.filter((item) => item.exerciseId !== exerciseId);
     setWorkoutExercises(next);
     setExercises(String(next.length));
+  }
+
+  function updateWorkoutSet(exerciseId: string, setIndex: number, field: keyof ExerciseSetDraft, value: string) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId
+      ? { ...item, sets: item.sets.map((set, index) => index === setIndex ? { ...set, [field]: value } : set) }
+      : item));
+  }
+
+  function addWorkoutSet(exerciseId: string) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId ? { ...item, sets: [...item.sets, { weight: "", reps: "" }] } : item));
+  }
+
+  function removeWorkoutSet(exerciseId: string, setIndex: number) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId && item.sets.length > 1
+      ? { ...item, sets: item.sets.filter((_, index) => index !== setIndex) }
+      : item));
   }
 
   async function searchFoodDatabase(searchTerm = foodQuery) {
@@ -252,6 +305,7 @@ function App() {
         nutrientData: kind === "Meal" && selectedFood ? scaleNutrients(selectedFood, numberValue(foodServings)) : {},
         foodSource: kind === "Meal" && selectedFood ? "USDA FoodData Central" : undefined,
         foodFdcId: kind === "Meal" && selectedFood ? selectedFood.fdcId : undefined,
+        exerciseLogs: kind === "Strength" ? workoutExercises.map((item) => ({ exerciseId: item.exerciseId, name: item.name, target: item.target, equipment: item.equipment, sets: item.sets.filter((set) => numberValue(set.reps) > 0).map((set) => ({ weightKg: numberValue(set.weight), reps: Math.round(numberValue(set.reps)) })) })) : [],
       });
       setShowForm(false);
       setSection(kind === "Meal" ? "Nutrition" : "Today");
@@ -331,6 +385,8 @@ function App() {
     };
   });
   const maxMinutes = Math.max(30, ...recentDays.map((day) => day.minutes));
+  const exerciseProgress = getExerciseProgress(entries, activeExerciseDemo?.id ?? null);
+  const exerciseChartMax = Math.max(1, ...exerciseProgress.points.map((point) => point.bestWeightKg));
   const sectionTitle: Record<Section, string> = {
     Today: "Your day, in motion.",
     Training: "Training history",
@@ -421,7 +477,11 @@ function App() {
                     <div className="exercise-muscle-tags">{activeExerciseDemo.primaryMuscles.map((muscle) => <span key={muscle}>{muscle}</span>)}</div>
                     {activeExerciseDemo.media.mp4 ? <video className="exercise-library-video" key={activeExerciseDemo.id} src={activeExerciseDemo.media.mp4} poster={activeExerciseDemo.media.poster ?? undefined} controls loop muted playsInline /> : <div className="exercise-video-empty">No video is available for this exercise.</div>}
                     <div className="exercise-detail-tabs">{(["Statistics", "History", "How to"] as const).map((tab) => <button key={tab} className={exerciseDetailTab === tab ? "selected" : ""} onClick={() => setExerciseDetailTab(tab)}>{tab}</button>)}</div>
-                    {exerciseDetailTab === "How to" ? <div className="exercise-instructions">{activeExerciseDemo.instructions.length ? <ol>{activeExerciseDemo.instructions.map((step,index)=><li key={index}>{step}</li>)}</ol> : <p>No instructions are available yet.</p>}{activeExerciseDemo.tips.length > 0 && <p className="exercise-demo-tip">{activeExerciseDemo.tips.join(" ")}</p>}</div> : <div className="exercise-empty-history"><strong>{exerciseDetailTab === "History" ? "No exercise history yet" : "Statistics will appear here"}</strong><span>Log exercise sets with weight and reps to build your personal {exerciseDetailTab.toLowerCase()}.</span></div>}
+                    {exerciseDetailTab === "How to" ? <div className="exercise-instructions">{activeExerciseDemo.instructions.length ? <ol>{activeExerciseDemo.instructions.map((step,index)=><li key={index}>{step}</li>)}</ol> : <p>No instructions are available yet.</p>}{activeExerciseDemo.tips.length > 0 && <p className="exercise-demo-tip">{activeExerciseDemo.tips.join(" ")}</p>}</div> : exerciseDetailTab === "Statistics" ? <div className="exercise-statistics">{exerciseProgress.sets.length ? <>
+                      <div className="exercise-stat-grid"><div><small>BEST WEIGHT</small><strong>{exerciseProgress.bestWeightKg ? exerciseProgress.bestWeightKg + " kg" : "Bodyweight"}</strong></div><div><small>EST. 1RM</small><strong>{exerciseProgress.estimatedOneRepMaxKg ? exerciseProgress.estimatedOneRepMaxKg.toFixed(1) + " kg" : "—"}</strong></div><div><small>SETS LOGGED</small><strong>{exerciseProgress.sets.length}</strong></div></div>
+                      <p className="exercise-chart-title">Best weight by session · last 12 weeks</p>
+                      <div className="exercise-weight-chart">{exerciseProgress.points.slice(-12).map((point) => <div key={point.date} className="exercise-weight-column" title={point.bestWeightKg + " kg · " + point.date}><span>{point.bestWeightKg || "BW"}</span><div><i style={{ height: Math.max(8, point.bestWeightKg / exerciseChartMax * 100) + "%" }} /></div><small>{point.date.slice(5)}</small></div>)}</div>
+                    </> : <div className="exercise-empty-history"><strong>No set data yet</strong><span>Log this exercise with weight and reps to start your statistics.</span></div>}</div> : <div className="exercise-history-list">{exerciseProgress.sessions.length ? exerciseProgress.sessions.map(({ entry, exercise }) => { const best = exercise.sets.filter((set) => set.reps > 0).reduce((top, set) => !top || set.weightKg > top.weightKg ? set : top, null as ExerciseSet | null); return <div key={entry.id + exercise.exerciseId}><span><strong>{new Date(entry.date + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</strong><small>{entry.title}</small></span><b>{best ? best.weightKg ? best.weightKg + " kg × " + best.reps : "Bodyweight × " + best.reps : "—"}</b><small>{exercise.sets.filter((set) => set.reps > 0).length} sets</small></div>; }) : <div className="exercise-empty-history"><strong>No exercise history yet</strong><span>Logged sets for this exercise will appear here.</span></div>}</div>}
                   </> : <div className="exercise-focus-empty"><Dumbbell size={28}/><h2>Select an exercise</h2><p>Choose an exercise from the library to see its demonstration and guidance.</p></div>}
                 </section>
                 <aside className="panel exercise-library-panel">
@@ -429,7 +489,7 @@ function App() {
                   <label className="exercise-library-search"><Search size={16}/><input value={exerciseQuery} onChange={(event) => { setExerciseQuery(event.target.value); setActiveExerciseDemo(null); }} placeholder="Search exercises" autoComplete="off" /></label>
                   <div className="exercise-filter-row"><select aria-label="Filter by equipment" value={exerciseEquipmentFilter} onChange={(event) => setExerciseEquipmentFilter(event.target.value)}><option>All equipment</option>{Array.from(new Set(exerciseResults.map((item) => item.equipment).filter((value): value is string => Boolean(value)))).sort().map((value) => <option key={value}>{value}</option>)}</select><select aria-label="Filter by muscle" value={exerciseMuscleFilter} onChange={(event) => setExerciseMuscleFilter(event.target.value)}><option>All muscles</option>{Array.from(new Set(exerciseResults.map((item) => item.target).filter((value): value is string => Boolean(value)))).sort().map((value) => <option key={value}>{value}</option>)}</select></div>
                   {exerciseQuery.trim().length >= 2 && <p className="exercise-demo-status" aria-live="polite">{exerciseLoading ? "Searching exercises…" : exerciseResults.length ? "Select an exercise to view its demo." : "No matches found. Try another name."}</p>}
-                  <div className="exercise-library-results">{exerciseResults.filter((item) => (exerciseEquipmentFilter === "All equipment" || item.equipment === exerciseEquipmentFilter) && (exerciseMuscleFilter === "All muscles" || item.target === exerciseMuscleFilter)).map((item) => <button key={item.id} className={activeExerciseDemo?.id === item.id ? "selected" : ""} onClick={() => void showExerciseDemo(item)}><span className="exercise-result-thumb"><Dumbbell size={17}/></span><span className="exercise-result-copy"><strong>{item.name}</strong><small>{[item.target,item.equipment].filter(Boolean).join(" · ")}</small></span><ChevronRight size={15}/></button>)}</div>
+                  <div className="exercise-library-results">{exerciseResults.filter((item) => (exerciseEquipmentFilter === "All equipment" || item.equipment === exerciseEquipmentFilter) && (exerciseMuscleFilter === "All muscles" || item.target === exerciseMuscleFilter)).map((item) => <button key={item.id} className={activeExerciseDemo?.id === item.id ? "selected" : ""} onClick={() => void showExerciseDemo(item)}><span className="exercise-result-thumb">{item.thumbnail ? <img src={item.thumbnail} alt="" loading="lazy" /> : <Dumbbell size={17}/>}</span><span className="exercise-result-copy"><strong>{item.name}</strong><small>{[(item.primaryMuscles ?? []).join(", ") || item.target, item.equipment].filter(Boolean).join(" · ")}</small></span><ChevronRight size={15}/></button>)}</div>
                   {exerciseLoading && <p className="exercise-demo-status">Loading demonstration…</p>}{!exerciseQuery.trim() && <p className="exercise-library-hint">Search by exercise name to browse demonstrations.</p>}
                 </aside>
               </div>
@@ -530,9 +590,9 @@ function App() {
               {activeExerciseDemo.media.mp4 ? <video key={activeExerciseDemo.id} src={activeExerciseDemo.media.mp4} poster={activeExerciseDemo.media.poster ?? undefined} controls loop muted playsInline /> : <p className="exercise-demo-status">A video is not available for this exercise.</p>}
               {!!activeExerciseDemo.instructions.length && <ol>{activeExerciseDemo.instructions.map((step, index) => <li key={index}>{step}</li>)}</ol>}
               {!!activeExerciseDemo.tips.length && <p className="exercise-demo-tip">{activeExerciseDemo.tips.join(" ")}</p>}
-              <button type="button" className="secondary-button" onClick={addExerciseToWorkout}>{workoutExercises.some((item) => item.id === activeExerciseDemo.id) ? "Added to workout" : "Add to workout"}</button>
+              <button type="button" className="secondary-button" onClick={startWorkoutWithExercise}>Log this exercise</button>
             </div>}
-            {!!workoutExercises.length && <div className="exercise-workout-list"><strong>In this workout</strong>{workoutExercises.map((item) => <div key={item.id}><span>{item.name}</span><button type="button" aria-label={"Remove " + item.name} onClick={() => removeExerciseFromWorkout(item.id)}>Remove</button></div>)}</div>}
+            {!!workoutExercises.length && <div className="exercise-workout-list"><strong>In this workout</strong>{workoutExercises.map((item) => <div className="workout-exercise-card" key={item.exerciseId}><div className="workout-exercise-heading"><span>{item.name}</span><button type="button" aria-label={"Remove " + item.name} onClick={() => removeExerciseFromWorkout(item.exerciseId)}>Remove</button></div><div className="workout-set-heading"><span>SET</span><span>WEIGHT (KG)</span><span>REPS</span></div>{item.sets.map((set,index)=><div className="workout-set-row" key={index}><span>{index + 1}</span><input aria-label={item.name + " set " + (index + 1) + " weight in kilograms"} type="number" min="0" step="0.5" value={set.weight} onChange={(event) => updateWorkoutSet(item.exerciseId,index,"weight",event.target.value)} placeholder="0" /><input aria-label={item.name + " set " + (index + 1) + " reps"} type="number" min="1" step="1" value={set.reps} onChange={(event) => updateWorkoutSet(item.exerciseId,index,"reps",event.target.value)} placeholder="8" /><button type="button" className="remove-set-button" onClick={() => removeWorkoutSet(item.exerciseId,index)} disabled={item.sets.length === 1} aria-label={"Remove set " + (index + 1)}>×</button></div>)}<button type="button" className="add-set-button" onClick={() => addWorkoutSet(item.exerciseId)}>＋ Add set</button></div>)}</div>
             <p className="exercise-demo-attribution">Demonstrations and instructions by <a href="https://workoutxapp.com/" target="_blank" rel="noreferrer">WorkoutX</a>.</p>
           </section>}
           {kind === "Meal" && <section className="food-picker">
