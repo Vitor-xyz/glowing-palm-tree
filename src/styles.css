@@ -195,3 +195,21 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 @media (min-width:701px){
   .app-shell :is(p,span,small,label,button,input,select,li,a,strong,b){font-size:clamp(13px,.9em,15px)!important;line-height:1.35}
 }
+
+.nutrition-goals-panel{grid-column:1/-1;padding:20px}
+.nutrition-goals-panel .panel-heading{margin-bottom:14px}
+.nutrition-goal-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.nutrition-goal-card{display:grid;gap:8px;padding:13px;border:1px solid #e8eee8;border-radius:10px;background:#fbfcfa}
+.nutrition-goal-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#53615b;font-size:12px}
+.nutrition-goal-heading strong{color:#34443e;font-size:13px;white-space:nowrap}
+.nutrition-goal-heading small{font-size:10px;color:#89938e}
+.nutrition-goal-track{height:7px;border-radius:8px;background:#edf0eb;overflow:hidden}
+.nutrition-goal-track i{height:100%;display:block;border-radius:inherit;background:#69b98a}
+.nutrition-goal-card>small{font-size:11px;color:#89938e}
+.nutrition-goals-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:13px;margin:0 0 14px;background:#f7f9f6;border:1px solid #e8eee8;border-radius:10px}
+.nutrition-goals-form label{display:grid;gap:6px;color:#53615b;font-size:11px;font-weight:700}
+.nutrition-goals-form input{height:38px;min-width:0;border:1px solid #e1e6e0;border-radius:8px;background:#fff;padding:0 10px;color:#34443e;font-size:13px}
+.nutrition-goals-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+.nutrition-goals-note{margin:12px 0 0;color:#89938e;font-size:11px}
+@media(max-width:900px){.nutrition-goal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.nutrition-goals-form{grid-template-columns:repeat(2,minmax(0,1fr))}.nutrition-goals-panel{padding:15px}}
