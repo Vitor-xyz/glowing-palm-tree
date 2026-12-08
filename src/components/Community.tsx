@@ -33,7 +33,7 @@ function relativeDate(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function Community({ user, username, onSignIn }: { user: User | null; username: string; onSignIn: () => void }) {
+export function Community({ user, username, onSignIn, translate }: { user: User | null; username: string; onSignIn: () => void; translate: (phrase: string) => string }) {\n  const t = translate;
   const [posts, setPosts] = useState<Post[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -188,15 +188,15 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
   }
 
   async function deleteComment(comment: Comment, postId: string) {
-    if (!supabase || !window.confirm("Remove this comment?")) return;
+    if (!supabase || !window.confirm(t("Remove this comment?"))) return;
     setBusy(true);
     try {
       const { error } = await supabase.from("community_comments").delete().eq("id", comment.id);
       if (error) throw new Error(error.message);
       setComments((current) => ({ ...current, [postId]: (current[postId] ?? []).filter((item) => item.id !== comment.id) }));
-      setMessage("Comment removed.");
+      setMessage(t("Comment removed"));
       await refresh();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not remove the comment."); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : t("Could not remove the comment.")); }
     finally { setBusy(false); }
   }
 
@@ -267,35 +267,35 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
     setSuspensions((current) => current.filter((item) => item.user_id !== memberId));
   }
 
-  if (!user) return <section className="panel community-join"><Users size={28}/><h2>Community</h2><p>Sign in to share training and nutrition progress with other members.</p><button className="primary-button" onClick={onSignIn}>Sign in to continue</button></section>;
+  if (!user) return <section className="panel community-join"><Users size={28}/><h2>Community</h2><p>Sign in to share training and nutrition progress with other members.</p><button className="primary-button" onClick={onSignIn}>{t("Sign in to continue")}</button></section>;
 
   return <section className="community-page">
-    <div className="community-heading"><div><p className="eyebrow">MEMBERS ONLY</p><h2>Community</h2><p className="subheading">Share progress, ask questions, and encourage other members.</p></div></div>
-    {!supabase && <div className="setup-notice"><strong>Connect an account to join.</strong><p>The community is available to signed-in members when Supabase sync is configured.</p></div>}
+    <div className="community-heading"><div><p className="eyebrow">{t("MEMBERS ONLY")}</p><h2>{t("Community")}</h2><p className="subheading">{t("Share progress, ask questions, and encourage other members.")}</p></div></div>
+    {!supabase && <div className="setup-notice"><strong>{t("Connect an account to join.")}</strong><p>The community is available to signed-in members when Supabase sync is configured.</p></div>}
     {supabase && <form className="panel community-composer" onSubmit={(event) => void createPost(event)}>
-      <label>Post progress<select value={postType} onChange={(event) => setPostType(event.target.value as Post["post_type"])}><option value="general">General</option><option value="training">Training progress</option><option value="nutrition">Nutrition progress</option></select></label>
-      <textarea maxLength={1200} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder="Share a win, a question, or something you learned…" aria-label="Write a community post" />
-      <div className="community-composer-footer"><small>{body.length}/1200</small><button className="primary-button" disabled={busy || !body.trim()} type="submit">{busy ? "Posting…" : "Share post"}</button></div>
+      <label>{t("Post progress")}<select value={postType} onChange={(event) => setPostType(event.target.value as Post["post_type"])}><option value="general">{t("General")}</option><option value="training">{t("Training progress")}</option><option value="nutrition">{t("Nutrition progress")}</option></select></label>
+      <textarea maxLength={1200} rows={4} value={body} onChange={(event) => setBody(event.target.value)} placeholder={t("Share a win, a question, or something you learned…")} aria-label="Write a community post" />
+      <div className="community-composer-footer"><small>{body.length}/1200</small><button className="primary-button" disabled={busy || !body.trim()} type="submit">{busy ? t("Posting…") : t("Share post")}</button></div>
     </form>}
     {message && <p className="inline-message" role="status">{message}</p>}
     {isModerator && <section className="panel community-admin">
-      <div className="panel-heading"><div><p className="eyebrow">MODERATION</p><h2>Admin panel</h2></div><ShieldCheck size={20}/></div>
-      <h3>Open reports ({reports.length})</h3>
-      {!reports.length && <p className="community-muted">No open reports.</p>}
-      {reports.map((report) => <article className="community-report" key={report.id}><div><strong>{report.community_posts?.username ?? "Removed member"}’s post</strong><p>{report.reason}</p><small>{report.community_posts?.body}</small></div><div className="community-actions"><button className="secondary-button" onClick={() => void hidePost(report.post_id)}>Hide post</button>{report.community_posts?.user_id && report.community_posts.user_id !== user.id && <button className="secondary-button" onClick={() => void suspendMember(report.community_posts!.user_id)}>Suspend 7 days</button>}<button className="secondary-button" onClick={() => void deletePost(report.post_id)}>Delete</button><button className="secondary-button" onClick={() => void reviewReport(report.id)}>Resolve</button></div></article>)}
-      <h3>Suspended posting ({suspensions.length})</h3>
-      {suspensions.map((item) => <div className="community-suspension" key={item.user_id}><span>{item.user_id.slice(0, 8)} · {item.reason}</span><button className="text-button" onClick={() => void restoreMember(item.user_id)}>Restore</button></div>)}
+      <div className="panel-heading"><div><p className="eyebrow">MODERATION</p><h2>{t("Admin panel")}</h2></div><ShieldCheck size={20}/></div>
+      <h3>{t("Open reports")} ({reports.length})</h3>
+      {!reports.length && <p className="community-muted">{t("No open reports.")}</p>}
+      {reports.map((report) => <article className="community-report" key={report.id}><div><strong>{report.community_posts?.username ?? "Removed member"}’s post</strong><p>{report.reason}</p><small>{report.community_posts?.body}</small></div><div className="community-actions"><button className="secondary-button" onClick={() => void hidePost(report.post_id)}>{t("Hide post")}</button>{report.community_posts?.user_id && report.community_posts.user_id !== user.id && <button className="secondary-button" onClick={() => void suspendMember(report.community_posts!.user_id)}>{t("Suspend 7 days")}</button>}<button className="secondary-button" onClick={() => void deletePost(report.post_id)}>{t("Delete")}</button><button className="secondary-button" onClick={() => void reviewReport(report.id)}>{t("Resolve")}</button></div></article>)}
+      <h3>{t("Suspended posting")} ({suspensions.length})</h3>
+      {suspensions.map((item) => <div className="community-suspension" key={item.user_id}><span>{item.user_id.slice(0, 8)} · {item.reason}</span><button className="text-button" onClick={() => void restoreMember(item.user_id)}>{t("Restore")}</button></div>)}
     </section>}
     <div className="community-feed">
       {posts.map((post) => <article className="panel community-post" key={post.id}>
-        <div className="community-post-top"><div className="community-avatar">{avatarUrls[post.user_id] ? <img src={avatarUrls[post.user_id]} alt="" /> : post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {postTypeLabel(post.post_type)}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title="Block member" aria-label={"Block " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
+        <div className="community-post-top"><div className="community-avatar">{avatarUrls[post.user_id] ? <img src={avatarUrls[post.user_id]} alt="" /> : post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {t(postTypeLabel(post.post_type))}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title={t("Block member")} aria-label={t("Block member") + " " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
         <p className="community-post-body">{post.body}</p>
-        <div className="community-post-actions"><button className={post.reacted ? "community-action selected" : "community-action"} onClick={() => void toggleReaction(post)} disabled={busy}><Heart size={16}/>{post.reactionCount || "Like"}</button><button className="community-action" onClick={() => void toggleComments(post.id)}><MessageCircle size={16}/>{post.commentCount || "Comment"}</button>{post.user_id !== user.id && <button className="community-action report-button" onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><ShieldAlert size={15}/>Report</button>}{(isModerator || post.user_id === user.id) && <button className="community-action report-button" onClick={() => void deletePost(post.id)}><Trash2 size={15}/>Remove</button>}</div>
-        {reportingPost === post.id && <form className="community-inline-form" onSubmit={(event) => void reportPost(event, post.id)}><label>Why are you reporting this post?<textarea maxLength={500} required minLength={3} value={reportDraft} onChange={(event) => setReportDraft(event.target.value)}/></label><button className="secondary-button" disabled={busy}>Send report</button></form>}
-        {openComments === post.id && <div className="community-comments">{(comments[post.id] ?? []).map((comment) => <div className="community-comment" key={comment.id}><div className="community-comment-heading"><div className="community-avatar community-avatar-small">{avatarUrls[comment.user_id] ? <img src={avatarUrls[comment.user_id]} alt="" /> : comment.username.slice(0, 1).toUpperCase()}</div><strong>{comment.username}</strong>{(isModerator || comment.user_id === user.id) && <button className="community-icon-action" title="Remove comment" aria-label={"Remove comment by " + comment.username} onClick={() => void deleteComment(comment, post.id)}><Trash2 size={14}/></button>}</div><p>{comment.body}</p></div>)}<form onSubmit={(event) => void addComment(event, post.id)}><input maxLength={600} value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [post.id]: event.target.value }))} placeholder="Write a comment…" aria-label="Write a comment"/><button className="secondary-button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()}>Reply</button></form></div>}
+        <div className="community-post-actions"><button className={post.reacted ? "community-action selected" : "community-action"} onClick={() => void toggleReaction(post)} disabled={busy}><Heart size={16}/>{post.reactionCount || t("Like")}</button><button className="community-action" onClick={() => void toggleComments(post.id)}><MessageCircle size={16}/>{post.commentCount || t("Comment")}</button>{post.user_id !== user.id && <button className="community-action report-button" onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><ShieldAlert size={15}/>{t("Report")}</button>}{(isModerator || post.user_id === user.id) && <button className="community-action report-button" onClick={() => void deletePost(post.id)}><Trash2 size={15}/>{t("Remove")}</button>}</div>
+        {reportingPost === post.id && <form className="community-inline-form" onSubmit={(event) => void reportPost(event, post.id)}><label>{t("Why are you reporting this post?")}<textarea maxLength={500} required minLength={3} value={reportDraft} onChange={(event) => setReportDraft(event.target.value)}/></label><button className="secondary-button" disabled={busy}>{t("Send report")}</button></form>}
+        {openComments === post.id && <div className="community-comments">{(comments[post.id] ?? []).map((comment) => <div className="community-comment" key={comment.id}><div className="community-comment-heading"><div className="community-avatar community-avatar-small">{avatarUrls[comment.user_id] ? <img src={avatarUrls[comment.user_id]} alt="" /> : comment.username.slice(0, 1).toUpperCase()}</div><strong>{comment.username}</strong>{(isModerator || comment.user_id === user.id) && <button className="community-icon-action" title={t("Remove comment")} aria-label={t("Remove comment") + " " + comment.username} onClick={() => void deleteComment(comment, post.id)}><Trash2 size={14}/></button>}</div><p>{comment.body}</p></div>)}<form onSubmit={(event) => void addComment(event, post.id)}><input maxLength={600} value={commentDrafts[post.id] ?? ""} onChange={(event) => setCommentDrafts((drafts) => ({ ...drafts, [post.id]: event.target.value }))} placeholder={t("Write a comment…")} aria-label="Write a comment"/><button className="secondary-button" disabled={busy || !(commentDrafts[post.id] ?? "").trim()}>{t("Reply")}</button></form></div>}
       </article>)}
-      {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>No member posts yet</h3><p>Share the first training or nutrition update.</p></div>}
+      {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>{t("No member posts yet")}</h3><p>{t("Share the first training or nutrition update.")}</p></div>}
     </div>
-    {!!blocks.length && <section className="panel community-blocks"><h3>Blocked members</h3>{blocks.map((block) => <div key={block.blocked_id}><span>Member {block.blocked_id.slice(0, 8)}</span><button className="text-button" onClick={() => void unblockMember(block.blocked_id)}>Unblock</button></div>)}</section>}
+    {!!blocks.length && <section className="panel community-blocks"><h3>{t("Blocked members")}</h3>{blocks.map((block) => <div key={block.blocked_id}><span>Member {block.blocked_id.slice(0, 8)}</span><button className="text-button" onClick={() => void unblockMember(block.blocked_id)}>{t("Unblock")}</button></div>)}</section>}
   </section>;
 }
