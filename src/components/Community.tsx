@@ -21,7 +21,7 @@ type Report = {
   reporter_id: string;
   reason: string;
   created_at: string;
-  community_posts: { username: string; body: string; status: string } | null;
+  community_posts: { user_id: string; username: string; body: string; status: string } | null;
 };
 type Block = { blocked_id: string; created_at: string };
 type Suspension = { user_id: string; reason: string; expires_at: string | null };
@@ -79,7 +79,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
       }));
       if (moderator) {
         const [reportResult, suspensionResult] = await Promise.all([
-          client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
+          client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(user_id,username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
           client.from("community_suspensions").select("user_id,reason,expires_at").order("created_at", { ascending: false }),
         ]);
         if (!active) return;
@@ -186,7 +186,8 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
     if (!user || !supabase || !window.confirm("Block this member? Their posts will be hidden from your feed.")) return;
     const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId });
     if (error) { setMessage(error.message); return; }
-    setMessage("Member blocked."); window.location.reload();
+    setBlocks((current) => [...current, { blocked_id: blockedId, created_at: new Date().toISOString() }]);
+    setMessage("Member blocked."); await refresh();
   }
 
   async function unblockMember(blockedId: string) {
@@ -251,11 +252,10 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
       <div className="panel-heading"><div><p className="eyebrow">MODERATION</p><h2>Admin panel</h2></div><ShieldCheck size={20}/></div>
       <h3>Open reports ({reports.length})</h3>
       {!reports.length && <p className="community-muted">No open reports.</p>}
-      {reports.map((report) => <article className="community-report" key={report.id}><div><strong>{report.community_posts?.username ?? "Removed member"}’s post</strong><p>{report.reason}</p><small>{report.community_posts?.body}</small></div><div className="community-actions"><button className="secondary-button" onClick={() => void hidePost(report.post_id)}>Hide post</button><button className="secondary-button" onClick={() => void suspendMember(report.community_posts?.username === username ? user.id : posts.find((post) => post.id === report.post_id)?.user_id ?? "")}>Suspend 7 days</button><button className="secondary-button" onClick={() => void reviewReport(report.id)}>Resolve</button></div></article>)}
+      {reports.map((report) => <article className="community-report" key={report.id}><div><strong>{report.community_posts?.username ?? "Removed member"}’s post</strong><p>{report.reason}</p><small>{report.community_posts?.body}</small></div><div className="community-actions"><button className="secondary-button" onClick={() => void hidePost(report.post_id)}>Hide post</button>{report.community_posts?.user_id && report.community_posts.user_id !== user.id && <button className="secondary-button" onClick={() => void suspendMember(report.community_posts!.user_id)}>Suspend 7 days</button>}<button className="secondary-button" onClick={() => void deletePost(report.post_id)}>Delete</button><button className="secondary-button" onClick={() => void reviewReport(report.id)}>Resolve</button></div></article>)}
       <h3>Suspended posting ({suspensions.length})</h3>
       {suspensions.map((item) => <div className="community-suspension" key={item.user_id}><span>{item.user_id.slice(0, 8)} · {item.reason}</span><button className="text-button" onClick={() => void restoreMember(item.user_id)}>Restore</button></div>)}
     </section>}
-    {isModerator && reports.map((report) => report.community_posts?.status === "hidden" ? null : null)}
     <div className="community-feed">
       {posts.map((post) => <article className="panel community-post" key={post.id}>
         <div className="community-post-top"><div className="community-avatar">{post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {postTypeLabel(post.post_type)}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title="Block member" aria-label={"Block " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
