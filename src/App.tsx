@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
   CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
-  Search, Settings, Trash2, Utensils, X
+  Search, Settings, Trash2, Utensils, Users, X
 } from "lucide-react";
 import { useTrainingData } from "./hooks/useTrainingData";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
+import { Community } from "./components/Community";
 
-type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines";
+type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines" | "Community";
 const brandIconUrl = import.meta.env.BASE_URL + "glowing-palm-tree-icon.png";
 const iconFor: Record<EntryKind, typeof Activity> = {
   Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
@@ -521,6 +522,7 @@ function App() {
     Progress: "Your progress",
     Exercises: "Exercise library",
     Routines: "Your workout routines",
+    Community: "Community",
   };
 
   return (
@@ -533,7 +535,7 @@ function App() {
         <div className="workspace-label">YOUR TRAINING</div>
         <nav className="nav-list" aria-label="Main navigation">
           {([
-            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Routines", Check], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3],
+            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Routines", Check], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3], ["Community", Users],
           ] as const).map(([label, Icon]) => (
             <button key={label} className={section === label ? "nav-item active" : "nav-item"} onClick={() => setSection(label)}>
               <Icon size={18} /><span>{label}</span>
@@ -576,7 +578,7 @@ function App() {
             <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>
           </section>
 
-          {section !== "Progress" && section !== "Exercises" && <section className="stats-grid" aria-label="Selected day's summary">
+          {section !== "Progress" && section !== "Exercises" && section !== "Community" && <section className="stats-grid" aria-label="Selected day's summary">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon mint"><Activity size={18} /></span><span className="stat-label">TRAINING TIME</span></div>
               <div className="stat-number">{minutesLabel(totalMinutes)}</div>
@@ -594,7 +596,7 @@ function App() {
             </article>
           </section>}
 
-          {section === "Routines" ? (
+          {section === "Community" ? <Community user={user} username={displayedName} onSignIn={() => setShowAccount(true)} /> : section === "Routines" ? (
             <section className="routines-page">
               <div className="panel-heading routines-heading"><div><p className="eyebrow">BUILD YOUR TRAINING SPLIT</p><h2>Routines</h2><p className="subheading">Save your go-to workouts, then log the sets you complete.</p></div><button className="primary-button" onClick={() => { setRoutineName(""); setRoutineSplit("Custom"); setRoutineDraftExercises([]); setExerciseQuery(""); setExerciseResults([]); setActiveExerciseDemo(null); setRoutineEditing(true); }}><Plus size={16}/> Create routine</button></div>
               {routineEditing && <section className="panel routine-builder">
