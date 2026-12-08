@@ -122,7 +122,7 @@ function App() {
   }, [exerciseQuery, showForm, kind, activeExerciseDemo, section]);
 
   useEffect(() => {
-    if (!user) { try { localStorage.setItem("glowingPalmTree.routines.v1", JSON.stringify(routines)); } catch { /* local storage unavailable */ } return; }
+    if (!user) return;
     if (!supabase) return;
     let active = true;
     void supabase.from("training_routines").select("id,name,split,exercises").order("updated_at", { ascending: false }).then(({ data, error }) => {
@@ -132,6 +132,11 @@ function App() {
     });
     return () => { active = false; };
   }, [user?.id]);
+
+  useEffect(() => {
+    if (user) return;
+    try { localStorage.setItem("glowingPalmTree.routines.v1", JSON.stringify(routines)); } catch { /* local storage unavailable */ }
+  }, [routines, user?.id]);
 
   useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
@@ -528,7 +533,7 @@ function App() {
 
           {section === "Routines" ? (
             <section className="routines-page">
-              <div className="panel-heading routines-heading"><div><p className="eyebrow">BUILD YOUR TRAINING SPLIT</p><h2>Routines</h2><p className="subheading">Save your go-to workouts, then log the sets you complete.</p></div><button className="primary-button" onClick={() => { setRoutineName(""); setRoutineSplit("Custom"); setRoutineDraftExercises([]); setExerciseQuery(""); setExerciseResults([]); setRoutineEditing(true); }}><Plus size={16}/> Create routine</button></div>
+              <div className="panel-heading routines-heading"><div><p className="eyebrow">BUILD YOUR TRAINING SPLIT</p><h2>Routines</h2><p className="subheading">Save your go-to workouts, then log the sets you complete.</p></div><button className="primary-button" onClick={() => { setRoutineName(""); setRoutineSplit("Custom"); setRoutineDraftExercises([]); setExerciseQuery(""); setExerciseResults([]); setActiveExerciseDemo(null); setRoutineEditing(true); }}><Plus size={16}/> Create routine</button></div>
               {routineEditing && <section className="panel routine-builder">
                 <div className="routine-builder-top"><div><p className="eyebrow">NEW ROUTINE</p><h2>Set up your workout</h2></div><button className="icon-button" onClick={() => setRoutineEditing(false)} aria-label="Close routine editor"><X size={17}/></button></div>
                 <div className="form-two-col"><label>Routine name<input value={routineName} onChange={(event) => setRoutineName(event.target.value)} placeholder="e.g. Push A" maxLength={80}/></label><label>Training split<select value={routineSplit} onChange={(event) => { setRoutineSplit(event.target.value); if (!routineName.trim()) setRoutineName(event.target.value === "Custom" ? "" : event.target.value); }}><option>Custom</option><option>Push / Pull / Legs</option><option>Upper / Lower</option><option>Full Body</option><option>Full Body Every Other Day</option><option>Full Body x3</option></select></label></div>
@@ -541,7 +546,7 @@ function App() {
                 </div>
                 {formError && <p className="form-error">{formError}</p>}<div className="routine-builder-actions"><button className="secondary-button" onClick={() => setRoutineEditing(false)}>Cancel</button><button className="primary-button" disabled={routineSaving || !routineName.trim() || !routineDraftExercises.length} onClick={() => void saveRoutine()}>{routineSaving ? "Saving…" : "Save routine"}</button></div>
               </section>}
-              <div className="routine-card-grid">{routines.map((routine) => <article className="panel routine-card" key={routine.id}><div className="routine-card-top"><span className="routine-card-icon"><Dumbbell size={18}/></span><button className="delete-button" aria-label={"Delete " + routine.name} onClick={() => void deleteRoutine(routine)}><Trash2 size={15}/></button></div><p className="eyebrow">{routine.split}</p><h3>{routine.name}</h3><p className="routine-card-meta">{routine.exercises.length} exercises · {routine.exercises.reduce((sum,item) => sum + item.plannedSets,0)} sets</p><div className="routine-card-exercises">{routine.exercises.slice(0,4).map((item) => <span key={item.exerciseId}>{item.name} <small>{item.plannedSets} × {item.plannedReps}</small></span>)}{routine.exercises.length > 4 && <small>+{routine.exercises.length - 4} more</small>}</div><button className="primary-button routine-start-button" onClick={() => startRoutine(routine)}><Dumbbell size={15}/> Start workout</button></article>)}{!routines.length && !routineEditing && <div className="panel routine-empty-state"><span className="routine-card-icon"><Dumbbell size={20}/></span><h3>No routines saved yet</h3><p>Create a Push/Pull/Legs, Upper/Lower, Full Body, or custom workout plan.</p><button className="secondary-button" onClick={() => {setRoutineName("");setRoutineSplit("Custom");setRoutineDraftExercises([]);setExerciseQuery("");setRoutineEditing(true);}}>Create your first routine</button></div>}</div>
+              <div className="routine-card-grid">{routines.map((routine) => <article className="panel routine-card" key={routine.id}><div className="routine-card-top"><span className="routine-card-icon"><Dumbbell size={18}/></span><button className="delete-button" aria-label={"Delete " + routine.name} onClick={() => void deleteRoutine(routine)}><Trash2 size={15}/></button></div><p className="eyebrow">{routine.split}</p><h3>{routine.name}</h3><p className="routine-card-meta">{routine.exercises.length} exercises · {routine.exercises.reduce((sum,item) => sum + item.plannedSets,0)} sets</p><div className="routine-card-exercises">{routine.exercises.slice(0,4).map((item) => <span key={item.exerciseId}>{item.name} <small>{item.plannedSets} × {item.plannedReps}</small></span>)}{routine.exercises.length > 4 && <small>+{routine.exercises.length - 4} more</small>}</div><button className="primary-button routine-start-button" onClick={() => startRoutine(routine)}><Dumbbell size={15}/> Start workout</button></article>)}{!routines.length && !routineEditing && <div className="panel routine-empty-state"><span className="routine-card-icon"><Dumbbell size={20}/></span><h3>No routines saved yet</h3><p>Create a Push/Pull/Legs, Upper/Lower, Full Body, or custom workout plan.</p><button className="secondary-button" onClick={() => {setRoutineName("");setRoutineSplit("Custom");setRoutineDraftExercises([]);setExerciseQuery("");setActiveExerciseDemo(null);setRoutineEditing(true);}}>Create your first routine</button></div>}</div>
             </section>
           ) : section === "Exercises" ? (
             <section className="exercise-library">
