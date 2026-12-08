@@ -19,7 +19,7 @@
     "react-dom": "latest",
     "lucide-react": "latest",
     "@supabase/supabase-js": "latest",
-    "electron-updater": "latest"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@types/react": "latest",
