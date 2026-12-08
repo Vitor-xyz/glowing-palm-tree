@@ -139,6 +139,19 @@ Object.assign(extraTranslations.de, {
   "Ban this member from viewing and posting in the community?": "Dieses Mitglied für Anzeigen und Beiträge in der Community sperren?", "Banned by moderator.": "Von einem Moderator gesperrt.", "Member banned from the community.": "Mitglied aus der Community gesperrt.", "Member unbanned.": "Sperre aufgehoben.", "Community access is blocked": "Community-Zugriff gesperrt", "Your account is banned from viewing and posting in the community.": "Dein Konto darf die Community nicht ansehen oder Beiträge veröffentlichen.", "Reason": "Grund", "Checking community access…": "Community-Zugriff wird geprüft …", "Apply the community bans migration to enable ban controls.": "Wende die Ban-Migration an, um die Verwaltung zu aktivieren.", "Banned members": "Gesperrte Mitglieder", "No community bans.": "Keine gesperrten Mitglieder.", "Ban from community": "In der Community sperren",
 });
 
+Object.assign(extraTranslations.pt, {
+  "Reply by": "Resposta de", "Remove reported reply": "Remover resposta denunciada", "Remove this reported reply?": "Remover esta resposta denunciada?", "Reported reply removed.": "Resposta denunciada removida.", "Reply reported to the moderators.": "Resposta denunciada aos moderadores.", "Could not report this reply.": "Não foi possível denunciar esta resposta.", "Report reply": "Denunciar resposta", "Why are you reporting this reply?": "Por que está denunciando esta resposta?", "Unban": "Remover banimento",
+});
+Object.assign(extraTranslations.fr, {
+  "Reply by": "Réponse de", "Remove reported reply": "Supprimer la réponse signalée", "Remove this reported reply?": "Supprimer cette réponse signalée ?", "Reported reply removed.": "Réponse signalée supprimée.", "Reply reported to the moderators.": "Réponse signalée aux modérateurs.", "Could not report this reply.": "Impossible de signaler cette réponse.", "Report reply": "Signaler la réponse", "Why are you reporting this reply?": "Pourquoi signalez-vous cette réponse ?", "Unban": "Lever le bannissement",
+});
+Object.assign(extraTranslations.ru, {
+  "Reply by": "Ответ пользователя", "Remove reported reply": "Удалить жалобу на ответ", "Remove this reported reply?": "Удалить ответ, на который пожаловались?", "Reported reply removed.": "Ответ удалён после жалобы.", "Reply reported to the moderators.": "Жалоба на ответ отправлена модераторам.", "Could not report this reply.": "Не удалось пожаловаться на этот ответ.", "Report reply": "Пожаловаться на ответ", "Why are you reporting this reply?": "Почему вы жалуетесь на этот ответ?", "Unban": "Снять блокировку",
+});
+Object.assign(extraTranslations.de, {
+  "Reply by": "Antwort von", "Remove reported reply": "Gemeldete Antwort entfernen", "Remove this reported reply?": "Diese gemeldete Antwort entfernen?", "Reported reply removed.": "Gemeldete Antwort entfernt.", "Reply reported to the moderators.": "Antwort an die Moderation gemeldet.", "Could not report this reply.": "Diese Antwort konnte nicht gemeldet werden.", "Report reply": "Antwort melden", "Why are you reporting this reply?": "Warum meldest du diese Antwort?", "Unban": "Sperre aufheben",
+});
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
