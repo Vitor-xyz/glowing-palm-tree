@@ -27,16 +27,9 @@ The Windows beta is unsigned. Windows may show an “unknown publisher” warnin
 2. Run `npm install` from the repository root.
 3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to a local `.env` file to enable shared accounts. Without them, the app uses local storage.
 4. If this is a new Supabase project, run all SQL migrations in `supabase/migrations/` in timestamp order. If you already set up Glowing Palm Tree, run only the new migration you have not applied yet; for the community feed, run `202612080003_create_community.sql`. In Supabase Auth URL settings, allow the web beta URL as a redirect.
-5. To grant your account community moderator access, run this once in the Supabase SQL Editor after applying the community migration. Replace the email with the email you use to sign in:
-   ```sql
-   insert into public.community_moderators (user_id)
-   select id from auth.users
-   where email = 'YOUR_SUPABASE_LOGIN_EMAIL'
-   on conflict (user_id) do nothing;
-   ```
-6. For food search, set `USDA_FDC_API_KEY` as a Supabase secret and deploy `food-search`.
-7. For exercise demonstrations, set `WORKOUTX_API_KEY` as a Supabase secret and deploy `exercise-search`.
-8. Run `npm run dev` for the web development app, or `npm run desktop:package` to build Windows desktop files locally.
+5. For food search, set `USDA_FDC_API_KEY` as a Supabase secret and deploy `food-search`.
+6. For exercise demonstrations, set `WORKOUTX_API_KEY` as a Supabase secret and deploy `exercise-search`.
+7. Run `npm run dev` for the web development app, or `npm run desktop:package` to build Windows desktop files locally.
 
 The USDA API key and WorkoutX API key stay in Supabase Function secrets; do not put them in the desktop app’s `.env`. Food and exercise lookup require their respective deployed Supabase Functions.
 
