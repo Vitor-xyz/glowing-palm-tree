@@ -34,6 +34,21 @@ type TrainingRoutine = { id: string; name: string; split: string; exercises: Rou
 type ExerciseSetDraft = { weight: string; reps: string };
 type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
+type NutritionGoals = { calories: number; protein: number; carbs: number; fat: number };
+
+function normalizeNutritionGoals(value: unknown): NutritionGoals {
+  const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const amount = (key: keyof NutritionGoals) => {
+    const number = Number(source[key]);
+    return Number.isFinite(number) && number > 0 ? Math.min(number, 100000) : 0;
+  };
+  return { calories: amount("calories"), protein: amount("protein"), carbs: amount("carbs"), fat: amount("fat") };
+}
+
+function loadLocalNutritionGoals(): NutritionGoals {
+  try { return normalizeNutritionGoals(JSON.parse(localStorage.getItem("glowingPalmTree.nutritionGoals.v1") || "{}")); }
+  catch { return { calories: 0, protein: 0, carbs: 0, fat: 0 }; }
+}
 
 function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
   const sessions: ExerciseSession[] = exerciseId ? entries.flatMap((entry) => (entry.exerciseLogs ?? [])
@@ -66,6 +81,11 @@ function App() {
   const { entries, user, authReady, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [theme, setTheme] = useState<"bright" | "dark">(() => { try { return localStorage.getItem("glowingPalmTree.theme") === "dark" ? "dark" : "bright"; } catch { return "bright"; } });
+  const [nutritionGoals, setNutritionGoals] = useState<NutritionGoals>(loadLocalNutritionGoals);
+  const [nutritionGoalDraft, setNutritionGoalDraft] = useState({ calories: "", protein: "", carbs: "", fat: "" });
+  const [nutritionGoalsEditing, setNutritionGoalsEditing] = useState(false);
+  const [nutritionGoalsSaving, setNutritionGoalsSaving] = useState(false);
+  const [nutritionGoalsMessage, setNutritionGoalsMessage] = useState("");
   const [selectedDate, setSelectedDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
@@ -153,6 +173,13 @@ function App() {
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
 
   useEffect(() => {
+    const saved = user?.user_metadata?.nutrition_goals;
+    const next = saved ? normalizeNutritionGoals(saved) : loadLocalNutritionGoals();
+    setNutritionGoals(next);
+    setNutritionGoalDraft({ calories: next.calories ? String(next.calories) : "", protein: next.protein ? String(next.protein) : "", carbs: next.carbs ? String(next.carbs) : "", fat: next.fat ? String(next.fat) : "" });
+  }, [user?.id, user?.user_metadata?.nutrition_goals]);
+
+  useEffect(() => {
     let active = true;
     if (!user) { setProfileUsername(""); setProfileAvatarUrl(""); return () => { active = false; }; }
     const storedName = user.user_metadata?.username;
@@ -176,6 +203,12 @@ function App() {
   const totalProtein = meals.reduce((sum, entry) => sum + entry.protein, 0);
   const totalCarbs = meals.reduce((sum, entry) => sum + entry.carbs, 0);
   const totalFat = meals.reduce((sum, entry) => sum + entry.fat, 0);
+  const nutritionGoalMetrics = [
+    { key: "calories", label: "Calories", unit: "kcal", current: totalCalories },
+    { key: "protein", label: "Protein", unit: "g", current: totalProtein },
+    { key: "carbs", label: "Carbohydrates", unit: "g", current: totalCarbs },
+    { key: "fat", label: "Fat", unit: "g", current: totalFat },
+  ] as const;
   const micronutrientTotals = meals.reduce<Record<string, number>>((totals, entry) => { for (const [name, value] of Object.entries(entry.nutrientData ?? {})) { if (!/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)) totals[name] = (totals[name] ?? 0) + value; } return totals; }, {});
 
   const visibleEntries = useMemo(() => {
@@ -272,6 +305,32 @@ function App() {
     setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId && item.sets.length > 1
       ? { ...item, sets: item.sets.filter((_, index) => index !== setIndex) }
       : item));
+  }
+
+  async function saveNutritionGoals(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setNutritionGoalsSaving(true);
+    setNutritionGoalsMessage("");
+    const next = normalizeNutritionGoals({
+      calories: nutritionGoalDraft.calories,
+      protein: nutritionGoalDraft.protein,
+      carbs: nutritionGoalDraft.carbs,
+      fat: nutritionGoalDraft.fat,
+    });
+    try {
+      if (user) {
+        if (!supabase) throw new Error("Account sync is not available.");
+        const { error } = await supabase.auth.updateUser({ data: { nutrition_goals: next } });
+        if (error) throw new Error(error.message);
+      } else {
+        localStorage.setItem("glowingPalmTree.nutritionGoals.v1", JSON.stringify(next));
+      }
+      setNutritionGoals(next);
+      setNutritionGoalsEditing(false);
+      setNutritionGoalsMessage("Daily nutrition targets saved.");
+    } catch (error) {
+      setNutritionGoalsMessage(error instanceof Error ? error.message : "Could not save your nutrition targets.");
+    } finally { setNutritionGoalsSaving(false); }
   }
 
   async function saveRoutine() {
@@ -594,6 +653,19 @@ function App() {
             </section>
           ) : (
             <div className="dashboard-grid">
+              {section === "Nutrition" && <section className="panel nutrition-goals-panel">
+                <div className="panel-heading"><div><p className="eyebrow">YOUR DAILY TARGETS</p><h2>Nutrition goals</h2></div><button className="text-button" onClick={() => { setNutritionGoalDraft({ calories: nutritionGoals.calories ? String(nutritionGoals.calories) : "", protein: nutritionGoals.protein ? String(nutritionGoals.protein) : "", carbs: nutritionGoals.carbs ? String(nutritionGoals.carbs) : "", fat: nutritionGoals.fat ? String(nutritionGoals.fat) : "" }); setNutritionGoalsEditing((editing) => !editing); }}>{nutritionGoalsEditing ? "Close" : Object.values(nutritionGoals).some(Boolean) ? "Edit goals" : "Set daily limits"}</button></div>
+                {nutritionGoalsEditing && <form className="nutrition-goals-form" onSubmit={(event) => void saveNutritionGoals(event)}>
+                  <label>Calories (kcal)<input type="number" min="0" max="100000" step="50" value={nutritionGoalDraft.calories} onChange={(event) => setNutritionGoalDraft((draft) => ({ ...draft, calories: event.target.value }))} placeholder="e.g. 2200" /></label>
+                  <label>Protein (g)<input type="number" min="0" max="10000" step="1" value={nutritionGoalDraft.protein} onChange={(event) => setNutritionGoalDraft((draft) => ({ ...draft, protein: event.target.value }))} placeholder="e.g. 150" /></label>
+                  <label>Carbohydrates (g)<input type="number" min="0" max="10000" step="1" value={nutritionGoalDraft.carbs} onChange={(event) => setNutritionGoalDraft((draft) => ({ ...draft, carbs: event.target.value }))} placeholder="e.g. 250" /></label>
+                  <label>Fat (g)<input type="number" min="0" max="10000" step="1" value={nutritionGoalDraft.fat} onChange={(event) => setNutritionGoalDraft((draft) => ({ ...draft, fat: event.target.value }))} placeholder="e.g. 70" /></label>
+                  <div className="nutrition-goals-actions"><button type="button" className="secondary-button" onClick={() => setNutritionGoalsEditing(false)}>Cancel</button><button type="submit" className="primary-button" disabled={nutritionGoalsSaving}>{nutritionGoalsSaving ? "Saving…" : "Save targets"}</button></div>
+                </form>}
+                <div className="nutrition-goal-grid">{nutritionGoalMetrics.map((metric) => { const goal = nutritionGoals[metric.key]; const remaining = goal - metric.current; const percent = goal ? Math.min(100, metric.current / goal * 100) : 0; return <div className="nutrition-goal-card" key={metric.key}><div className="nutrition-goal-heading"><span>{metric.label}</span><strong>{metric.current.toLocaleString()} <small>{metric.unit}</small>{goal ? " / " + goal.toLocaleString() : ""}</strong></div><div className="nutrition-goal-track"><i style={{ width: percent + "%" }} /></div><small>{goal ? metric.key === "calories" ? remaining >= 0 ? remaining.toLocaleString() + " kcal remaining" : Math.abs(remaining).toLocaleString() + " kcal over limit" : remaining >= 0 ? remaining.toLocaleString() + " " + metric.unit + " to target" : Math.abs(remaining).toLocaleString() + " " + metric.unit + " over target" : "No daily target set"}</small></div>; })}</div>
+                {nutritionGoalsMessage && <p className="inline-message" role="status">{nutritionGoalsMessage}</p>}
+                <p className="nutrition-goals-note">Targets are personal tracking aids; the app does not restrict food logging when a limit is reached.</p>
+              </section>}
               <section className="panel activity-panel">
                 <div className="panel-heading">
                   <div><p className="eyebrow">{section === "Nutrition" ? "MEALS" : section === "Training" ? "WORKOUTS" : "YOUR TIMELINE"}</p><h2>{section === "Today" ? "Today’s log" : section === "Training" ? "Training history" : "Food log"}</h2></div>
