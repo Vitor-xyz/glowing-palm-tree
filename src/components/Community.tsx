@@ -281,22 +281,23 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     const reason = banReasonDraft.trim();
     if (reason.length < 3) return;
     setBusy(true);
-    const ban: CommunityBan = { user_id: banTarget.userId, username: banTarget.username, moderator_id: user.id, reason, created_at: new Date().toISOString() };
-    const { error } = await supabase.from("community_bans").insert(ban);
-    if (error?.code === "23505") {
-      setMessage(t("This member is already banned."));
+    try {
+      const ban: CommunityBan = { user_id: banTarget.userId, username: banTarget.username, moderator_id: user.id, reason, created_at: new Date().toISOString() };
+      const { error } = await supabase.from("community_bans").insert(ban);
+      if (error?.code === "23505") { setMessage(t("This member is already banned.")); return; }
+      if (error) throw new Error(error.message);
+      setBannedMembers((current) => [...current.filter((item) => item.user_id !== ban.user_id), ban]);
+      setPosts((current) => current.map((post) => post.user_id === ban.user_id ? { ...post, body: bannedMessage } : post));
+      setComments((current) => Object.fromEntries(Object.entries(current).map(([postId, items]) => [postId, items.map((item) => item.user_id === ban.user_id ? { ...item, body: bannedMessage } : item)])));
+      setBanTarget(null);
+      setBanReasonDraft("");
+      setMessage(t("Member banned from the community."));
+      await refresh();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : t("Could not ban this member."));
+    } finally {
       setBusy(false);
-      return;
     }
-    if (error) { setMessage(error.message); setBusy(false); return; }
-    setBannedMembers((current) => [...current.filter((item) => item.user_id !== ban.user_id), ban]);
-    setPosts((current) => current.map((post) => post.user_id === ban.user_id ? { ...post, body: bannedMessage } : post));
-    setComments((current) => Object.fromEntries(Object.entries(current).map(([postId, items]) => [postId, items.map((item) => item.user_id === ban.user_id ? { ...item, body: bannedMessage } : item)])));
-    setBanTarget(null);
-    setBanReasonDraft("");
-    setMessage(t("Member banned from the community."));
-    await refresh();
-    setBusy(false);
   }
 
   async function unbanMember(memberId: string) {
