@@ -198,6 +198,27 @@ Object.assign(extraTranslations.de, {
   "This member is already blocked. Manage blocked members in Account & sync settings.": "Dieses Mitglied ist bereits blockiert. Verwalte blockierte Mitglieder unter Konto und Synchronisierung.",
 });
 
+Object.assign(extraTranslations.pt, {
+  "Ban member": "Banir membro", "Reason for ban": "Motivo do banimento", "e.g. Repeated harassment or spam": "ex.: assédio repetido ou spam",
+  "This member will lose access to the community. Their posts and replies will be replaced with a notice.": "Este membro perderá acesso à comunidade. As publicações e respostas dele serão substituídas por um aviso.",
+  "The reason is saved with the ban and shown to the member.": "O motivo será salvo com o banimento e exibido ao membro.", "This member is already banned.": "Este membro já está banido.",
+});
+Object.assign(extraTranslations.fr, {
+  "Ban member": "Bannir le membre", "Reason for ban": "Motif du bannissement", "e.g. Repeated harassment or spam": "ex. : harcèlement répété ou spam",
+  "This member will lose access to the community. Their posts and replies will be replaced with a notice.": "Ce membre perdra l’accès à la communauté. Ses publications et réponses seront remplacées par un avis.",
+  "The reason is saved with the ban and shown to the member.": "Le motif sera enregistré avec le bannissement et affiché au membre.", "This member is already banned.": "Ce membre est déjà banni.",
+});
+Object.assign(extraTranslations.ru, {
+  "Ban member": "Заблокировать участника", "Reason for ban": "Причина блокировки", "e.g. Repeated harassment or spam": "например: повторные оскорбления или спам",
+  "This member will lose access to the community. Their posts and replies will be replaced with a notice.": "Участник потеряет доступ к сообществу. Его публикации и ответы будут заменены уведомлением.",
+  "The reason is saved with the ban and shown to the member.": "Причина блокировки будет сохранена и показана участнику.", "This member is already banned.": "Этот участник уже заблокирован.",
+});
+Object.assign(extraTranslations.de, {
+  "Ban member": "Mitglied sperren", "Reason for ban": "Sperrgrund", "e.g. Repeated harassment or spam": "z. B. wiederholte Belästigung oder Spam",
+  "This member will lose access to the community. Their posts and replies will be replaced with a notice.": "Dieses Mitglied verliert den Zugriff auf die Community. Beiträge und Antworten werden durch einen Hinweis ersetzt.",
+  "The reason is saved with the ban and shown to the member.": "Der Grund wird mit der Sperre gespeichert und dem Mitglied angezeigt.", "This member is already banned.": "Dieses Mitglied ist bereits gesperrt.",
+});
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
