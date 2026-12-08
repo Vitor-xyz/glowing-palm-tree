@@ -13,7 +13,7 @@ begin
   else
     new.username := coalesce(
       nullif(auth.jwt() -> 'user_metadata' ->> 'username', ''),
-      split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1),
+      nullif(split_part(coalesce(auth.jwt() ->> 'email', ''), '@', 1), ''),
       'Athlete'
     );
   end if;
