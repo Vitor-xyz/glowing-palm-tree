@@ -4,9 +4,11 @@ import {
   ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
+import { VideoView, useVideoPlayer } from "expo-video";
 import { isSupabaseConfigured, supabase } from "./src/supabase";
 import type { Entry, EntryKind, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
+import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
 
 type Section = "Today" | "Training" | "Nutrition" | "Progress";
 const kinds: EntryKind[] = ["Strength", "Run", "Ride", "Walk", "Meal"];
@@ -53,12 +55,26 @@ function App() {
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
   const [exercises, setExercises] = useState("");
+  const [exerciseQuery, setExerciseQuery] = useState("");
+  const [exerciseResults, setExerciseResults] = useState<ExerciseSearchResult[]>([]);
+  const [exerciseLoading, setExerciseLoading] = useState(false);
+  const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
+  const [workoutExercises, setWorkoutExercises] = useState<ExerciseSearchResult[]>([]);
+  const exerciseSearchRequest = useRef(0);
   const [foodQuery, setFoodQuery] = useState("");
   const [foodResults, setFoodResults] = useState<FoodSearchResult[]>([]);
   const [foodSearchLoading, setFoodSearchLoading] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
   const [foodServings, setFoodServings] = useState("1");
   const foodSearchRequest = useRef(0);
+
+  useEffect(() => {
+    if (!showForm || kind !== "Strength" || activeExerciseDemo) return;
+    const query = exerciseQuery.trim();
+    if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
+    const timer = setTimeout(() => { void searchExerciseLibrary(query); }, 350);
+    return () => { clearTimeout(timer); exerciseSearchRequest.current += 1; };
+  }, [exerciseQuery, showForm, kind, activeExerciseDemo]);
 
   useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
@@ -130,9 +146,49 @@ function App() {
     setCarbs("");
     setFat("");
     setExercises("");
-    setFoodQuery(""); setFoodResults([]); setSelectedFood(null); setFoodServings("1"); setFoodSearchLoading(false);
+    setFoodQuery(""); setFoodResults([]); setSelectedFood(null); setFoodServings("1"); setFoodSearchLoading(false); setExerciseQuery(""); setExerciseResults([]); setExerciseLoading(false); setActiveExerciseDemo(null); setWorkoutExercises([]);
     setFormError("");
     setShowForm(true);
+  }
+
+  async function searchExerciseLibrary(searchTerm = exerciseQuery) {
+    const query = searchTerm.trim();
+    if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
+    const requestId = ++exerciseSearchRequest.current;
+    setExerciseLoading(true); setExerciseResults([]); setFormError("");
+    try {
+      const results = await searchExerciseDemos(query);
+      if (requestId === exerciseSearchRequest.current) setExerciseResults(results);
+    } catch (error) {
+      if (requestId === exerciseSearchRequest.current) setFormError(error instanceof Error ? error.message : "Exercise search failed.");
+    } finally {
+      if (requestId === exerciseSearchRequest.current) setExerciseLoading(false);
+    }
+  }
+
+  async function showExerciseDemo(exercise: ExerciseSearchResult) {
+    exerciseSearchRequest.current += 1;
+    setExerciseLoading(true); setFormError("");
+    try {
+      setActiveExerciseDemo(await getExerciseDemo(exercise.id));
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Could not load the exercise demonstration.");
+    } finally {
+      setExerciseLoading(false);
+    }
+  }
+
+  function addExerciseToWorkout() {
+    if (!activeExerciseDemo || workoutExercises.some((item) => item.id === activeExerciseDemo.id)) return;
+    const next = [...workoutExercises, activeExerciseDemo];
+    setWorkoutExercises(next);
+    setExercises(String(next.length));
+  }
+
+  function removeExerciseFromWorkout(id: string) {
+    const next = workoutExercises.filter((item) => item.id !== id);
+    setWorkoutExercises(next);
+    setExercises(String(next.length));
   }
 
   async function searchFoodDatabase(searchTerm = foodQuery) {
@@ -185,7 +241,7 @@ function App() {
       title: title.trim(),
       date,
       time: time || "12:00",
-      detail: detail.trim(),
+      detail: [detail.trim(), workoutExercises.length ? "Exercises: " + workoutExercises.map((item) => item.name).join(", ") : ""].filter(Boolean).join(" · "),
       durationMinutes: kind === "Meal" ? 0 : n(duration),
       distanceKm: (kind === "Run" || kind === "Ride" || kind === "Walk") ? n(distance) : 0,
       calories: kind === "Meal" ? n(calories) : 0,
@@ -347,6 +403,22 @@ function App() {
                 <Field label="DURATION (MINUTES)" value={duration} onChangeText={setDuration} placeholder="45" keyboardType="numeric" />
                 {["Run", "Ride", "Walk"].includes(kind) ? <Field label="DISTANCE (KM)" value={distance} onChangeText={setDistance} placeholder="5.0" keyboardType="decimal-pad" /> : <Field label="EXERCISES" value={exercises} onChangeText={setExercises} placeholder="6" keyboardType="numeric" />}
               </>}
+              {kind === "Strength" && <View style={styles.exerciseDemoPicker}>
+                <Text style={styles.fieldLabel}>EXERCISE DEMONSTRATIONS</Text>
+                <TextInput style={styles.input} value={exerciseQuery} onChangeText={(value) => { setExerciseQuery(value); setActiveExerciseDemo(null); }} placeholder="Search exercises, e.g. bench press" placeholderTextColor="#a1aaa4" autoCapitalize="none" />
+                {exerciseQuery.trim().length >= 2 && <Text style={styles.foodResultMeta}>{exerciseLoading ? "Loading exercise…" : exerciseResults.length ? "Choose an exercise to view its demonstration." : "No matches found. Try another name."}</Text>}
+                {exerciseResults.map((item) => <Pressable key={item.id} style={styles.foodResult} onPress={() => void showExerciseDemo(item)}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[item.target, item.equipment, item.difficulty].filter(Boolean).join(" · ")}</Text></View><Text style={styles.link}>View</Text></Pressable>)}
+                {activeExerciseDemo && <View style={styles.exerciseDemoDetail}>
+                  <Text style={styles.foodResultTitle}>{activeExerciseDemo.name}</Text>
+                  <Text style={styles.foodResultMeta}>{[activeExerciseDemo.target, activeExerciseDemo.equipment, activeExerciseDemo.difficulty].filter(Boolean).join(" · ")}</Text>
+                  {activeExerciseDemo.media.mp4 ? <ExerciseDemoVideo key={activeExerciseDemo.id} uri={activeExerciseDemo.media.mp4} /> : <Text style={styles.foodResultMeta}>A video is not available for this exercise.</Text>}
+                  {activeExerciseDemo.instructions.map((step, index) => <Text key={index} style={styles.foodResultMeta}>{index + 1}. {step}</Text>)}
+                  {activeExerciseDemo.tips.length > 0 && <Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}
+                  <Pressable style={styles.foodSearchButton} onPress={addExerciseToWorkout}><Text style={styles.foodSearchButtonText}>{workoutExercises.some((item) => item.id === activeExerciseDemo.id) ? "Added to workout" : "Add to workout"}</Text></Pressable>
+                </View>}
+                {!!workoutExercises.length && <View style={styles.exerciseWorkoutList}><Text style={styles.foodResultTitle}>IN THIS WORKOUT</Text>{workoutExercises.map((item) => <View key={item.id} style={styles.exerciseWorkoutRow}><Text style={styles.foodResultTitle}>{item.name}</Text><Pressable onPress={() => removeExerciseFromWorkout(item.id)}><Text style={styles.link}>Remove</Text></Pressable></View>)}</View>}
+                <Text style={styles.foodAttribution}>Demonstrations and instructions by WorkoutX.</Text>
+              </View>}
               {kind === "Meal" && <View style={styles.foodPicker}>
                 <Text style={styles.fieldLabel}>SEARCH USDA FOODDATA CENTRAL</Text>
                 <View style={styles.foodSearchRow}>
@@ -391,6 +463,15 @@ function App() {
       </Modal>
     </SafeAreaView>
   );
+}
+
+function ExerciseDemoVideo({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    instance.play();
+  });
+  return <VideoView style={styles.exerciseVideo} player={player} nativeControls contentFit="contain" />;
 }
 
 function Stat({ label, value, sub, color }: { label: string; value: string; sub: string; color: string }) {
@@ -455,6 +536,12 @@ const styles = StyleSheet.create({
   emptyText: { color: "#8a958e", fontSize: 10, lineHeight: 15, textAlign: "center" },
   foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
   foodPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10 },
+  exerciseDemoPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10, gap: 7 },
+  exerciseDemoDetail: { marginTop: 6, paddingTop: 9, borderTopWidth: 1, borderTopColor: "#e7ebe5", gap: 7 },
+  exerciseVideo: { width: "100%", height: 220, backgroundColor: "#17241f", borderRadius: 8 },
+  exerciseDemoTip: { color: "#526159", fontSize: 10, lineHeight: 15 },
+  exerciseWorkoutList: { marginTop: 7, gap: 7 },
+  exerciseWorkoutRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   foodSearchRow: { flexDirection: "row", gap: 7, alignItems: "center", marginBottom: 7 },
   foodSearchInput: { flex: 1 },
   foodSearchButton: { backgroundColor: "#287451", borderRadius: 8, paddingHorizontal: 12, height: 40, justifyContent: "center" },
