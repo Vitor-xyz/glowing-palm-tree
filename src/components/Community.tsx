@@ -25,7 +25,6 @@ type Report = {
   community_posts: { user_id: string; username: string; body: string; status: string } | null;
   community_comments: { id: string; post_id: string; user_id: string; username: string; body: string; created_at: string } | null;
 };
-type Block = { blocked_id: string; created_at: string };
 type Suspension = { user_id: string; reason: string; expires_at: string | null };
 type CommunityBan = { user_id: string; username: string; moderator_id: string; reason: string; created_at: string };
 const bannedMessage = "(message deleted due to ban)";
@@ -41,7 +40,6 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   const t = translate;
   const [posts, setPosts] = useState<Post[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
-  const [blocks, setBlocks] = useState<Block[]>([]);
   const [suspensions, setSuspensions] = useState<Suspension[]>([]);
   const [bannedMembers, setBannedMembers] = useState<CommunityBan[]>([]);
   const [isBanned, setIsBanned] = useState(false);
@@ -80,12 +78,11 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     const client = supabase;
     const signedInUser = user;
     async function load() {
-      const [postResult, moderatorResult, blockResult, ownBanResult] = await Promise.all([
+      const [postResult, moderatorResult, ownBanResult] = await Promise.all([
         client.from("community_posts")
           .select("id,user_id,username,post_type,body,created_at,community_reactions(user_id),community_comments(id)")
           .eq("status", "published").order("created_at", { ascending: false }).limit(50),
         client.from("community_moderators").select("user_id").eq("user_id", signedInUser.id).maybeSingle(),
-        client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", signedInUser.id),
         client.from("community_bans").select("user_id,reason,created_at").eq("user_id", signedInUser.id).maybeSingle(),
       ]);
       if (!active) return;
@@ -95,7 +92,6 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       setCommunityAccessReady(true);
       const moderator = Boolean(moderatorResult.data);
       setIsModerator(moderator);
-      setBlocks((blockResult.data ?? []) as Block[]);
       const rows = (postResult.data ?? []) as unknown as Array<Record<string, unknown>>;
       setPosts(rows.map((row) => {
         const reactions = Array.isArray(row.community_reactions) ? row.community_reactions as Array<{ user_id: string }> : [];
@@ -243,20 +239,11 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     finally { setBusy(false); }
   }
 
-  async function blockMember(blockedId: string) {
-    if (!user || !supabase || !window.confirm("Block this member? Their posts will be hidden from your feed.")) return;
-    const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId });
+  async function blockMember(blockedId: string, blockedName: string) {
+    if (!user || !supabase || !window.confirm(t("Block this member? Their posts will be hidden from your feed."))) return;
+    const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId, username: blockedName });
     if (error) { setMessage(error.message); return; }
-    setBlocks((current) => [...current, { blocked_id: blockedId, created_at: new Date().toISOString() }]);
-    setMessage(t("Member blocked.")); await refresh();
-  }
-
-  async function unblockMember(blockedId: string) {
-    if (!user || !supabase) return;
-    const { error } = await supabase.from("community_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
-    if (error) { setMessage(error.message); return; }
-    setBlocks((current) => current.filter((block) => block.blocked_id !== blockedId));
-    await refresh();
+    setMessage(t("Member blocked. You can manage blocked members in Account & sync settings.")); await refresh();
   }
 
   async function hidePost(postId: string) {
@@ -365,7 +352,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     </section>}
     <div className="community-feed">
       {posts.map((post) => <article className="panel community-post" key={post.id}>
-        <div className="community-post-top"><div className="community-avatar">{avatarUrls[post.user_id] ? <img src={avatarUrls[post.user_id]} alt="" /> : post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {t(postTypeLabel(post.post_type))}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title={t("Block member")} aria-label={t("Block member") + " " + post.username} onClick={() => void blockMember(post.user_id)}><UserRoundX size={16}/></button>}</div>
+        <div className="community-post-top"><div className="community-avatar">{avatarUrls[post.user_id] ? <img src={avatarUrls[post.user_id]} alt="" /> : post.username.slice(0, 1).toUpperCase()}</div><div className="community-post-author"><strong>{post.username}</strong><small>{relativeDate(post.created_at)} · {t(postTypeLabel(post.post_type))}</small></div>{post.user_id !== user.id && <button className="community-icon-action" title={t("Block member")} aria-label={t("Block member") + " " + post.username} onClick={() => void blockMember(post.user_id, post.username)}><UserRoundX size={16}/></button>}</div>
         <p className="community-post-body">{post.body === bannedMessage ? t(bannedMessage) : post.body}</p>
         <div className="community-post-actions"><button className={post.reacted ? "community-action selected" : "community-action"} onClick={() => void toggleReaction(post)} disabled={busy}><Heart size={16}/>{post.reactionCount || t("Like")}</button><button className="community-action" onClick={() => void toggleComments(post.id)}><MessageCircle size={16}/>{post.commentCount || t("Comment")}</button>{post.user_id !== user.id && <button className="community-action report-button" onClick={() => setReportingPost(reportingPost === post.id ? null : post.id)}><ShieldAlert size={15}/>{t("Report")}</button>}{isModerator && post.user_id !== user.id && banControlsReady && <button className="community-action report-button" onClick={() => void (isMemberBanned(post.user_id) ? unbanMember(post.user_id, post.username) : banMember(post.user_id))}><UserRoundX size={15}/>{isMemberBanned(post.user_id) ? t("Unban") : t("Ban from community")}</button>}{(isModerator || post.user_id === user.id) && <button className="community-action report-button" onClick={() => void deletePost(post.id)}><Trash2 size={15}/>{t("Remove")}</button>}</div>
         {reportingPost === post.id && <form className="community-inline-form" onSubmit={(event) => void reportPost(event, post.id)}><label>{t("Why are you reporting this post?")}<textarea maxLength={500} required minLength={3} value={reportDraft} onChange={(event) => setReportDraft(event.target.value)}/></label><button className="secondary-button" disabled={busy}>{t("Send report")}</button></form>}
@@ -373,6 +360,5 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       </article>)}
       {!posts.length && <div className="panel community-empty"><Users size={24}/><h3>{t("No member posts yet")}</h3><p>{t("Share the first training or nutrition update.")}</p></div>}
     </div>
-    {!!blocks.length && <section className="panel community-blocks"><h3>{t("Blocked members")}</h3>{blocks.map((block) => <div key={block.blocked_id}><span>Member {block.blocked_id.slice(0, 8)}</span><button className="text-button" onClick={() => void unblockMember(block.blocked_id)}>{t("Unblock")}</button></div>)}</section>}
   </section>;
 }
