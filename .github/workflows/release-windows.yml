@@ -19,9 +19,17 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install --no-audit --no-fund
-      - name: Build and publish Windows beta draft
-        run: npm run desktop:build && npx electron-builder --win nsis portable --publish always
+      - name: Build Windows app
+        run: npm run desktop:build
         env:
-          GH_TOKEN: ${{ github.token }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      # Publish targets in sequence so they attach to one draft release.
+      - name: Publish Setup installer draft
+        run: npx electron-builder --win nsis --publish always
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Add portable app to the same draft
+        run: npx electron-builder --win portable --publish always
+        env:
+          GH_TOKEN: ${{ github.token }}
