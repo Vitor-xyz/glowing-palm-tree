@@ -1,4 +1,5 @@
 import Storage from "expo-sqlite/kv-store";
+import { Platform } from "react-native";
 import { createClient } from "@supabase/supabase-js";
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -8,7 +9,7 @@ export const isSupabaseConfigured = Boolean(url && publishableKey);
 export const supabase = isSupabaseConfigured
   ? createClient(url!, publishableKey!, {
       auth: {
-        storage: Storage,
+        ...(Platform.OS !== "web" ? { storage: Storage } : {}),
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: false,
