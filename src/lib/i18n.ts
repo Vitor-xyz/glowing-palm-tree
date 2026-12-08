@@ -152,6 +152,39 @@ Object.assign(extraTranslations.de, {
   "Reply by": "Antwort von", "Remove reported reply": "Gemeldete Antwort entfernen", "Remove this reported reply?": "Diese gemeldete Antwort entfernen?", "Reported reply removed.": "Gemeldete Antwort entfernt.", "Reply reported to the moderators.": "Antwort an die Moderation gemeldet.", "Could not report this reply.": "Diese Antwort konnte nicht gemeldet werden.", "Report reply": "Antwort melden", "Why are you reporting this reply?": "Warum meldest du diese Antwort?", "Unban": "Sperre aufheben",
 });
 
+Object.assign(extraTranslations.pt, {
+  "(message deleted due to ban)": "(mensagem apagada devido ao banimento)", "Member": "Membro", "Banned on": "Banido em",
+  "Block this member? Their posts will be hidden from your feed.": "Bloquear este membro? As publicações dele serão ocultadas do seu feed.",
+  "Member blocked. You can manage blocked members in Account & sync settings.": "Membro bloqueado. Gerencie membros bloqueados nas configurações de Conta e sincronização.",
+  "Manage members you have blocked in the community.": "Gerencie os membros que você bloqueou na comunidade.",
+  "Could not load blocked members.": "Não foi possível carregar os membros bloqueados.", "Loading blocked members…": "Carregando membros bloqueados…",
+  "No blocked members.": "Nenhum membro bloqueado.", "Could not unblock this member.": "Não foi possível desbloquear este membro.", "Member unblocked.": "Membro desbloqueado.",
+});
+Object.assign(extraTranslations.fr, {
+  "(message deleted due to ban)": "(message supprimé à la suite d’un bannissement)", "Member": "Membre", "Banned on": "Banni le",
+  "Block this member? Their posts will be hidden from your feed.": "Bloquer ce membre ? Ses publications seront masquées de votre fil.",
+  "Member blocked. You can manage blocked members in Account & sync settings.": "Membre bloqué. Gérez les membres bloqués dans les paramètres Compte et synchronisation.",
+  "Manage members you have blocked in the community.": "Gérez les membres que vous avez bloqués dans la communauté.",
+  "Could not load blocked members.": "Impossible de charger les membres bloqués.", "Loading blocked members…": "Chargement des membres bloqués…",
+  "No blocked members.": "Aucun membre bloqué.", "Could not unblock this member.": "Impossible de débloquer ce membre.", "Member unblocked.": "Membre débloqué.",
+});
+Object.assign(extraTranslations.ru, {
+  "(message deleted due to ban)": "(сообщение удалено из-за блокировки)", "Member": "Участник", "Banned on": "Заблокирован",
+  "Block this member? Their posts will be hidden from your feed.": "Заблокировать участника? Его публикации будут скрыты из вашей ленты.",
+  "Member blocked. You can manage blocked members in Account & sync settings.": "Участник заблокирован. Управляйте блокировками в настройках аккаунта и синхронизации.",
+  "Manage members you have blocked in the community.": "Управляйте участниками, которых вы заблокировали в сообществе.",
+  "Could not load blocked members.": "Не удалось загрузить список заблокированных.", "Loading blocked members…": "Загрузка списка заблокированных…",
+  "No blocked members.": "Нет заблокированных участников.", "Could not unblock this member.": "Не удалось разблокировать участника.", "Member unblocked.": "Участник разблокирован.",
+});
+Object.assign(extraTranslations.de, {
+  "(message deleted due to ban)": "(Nachricht wegen Sperre gelöscht)", "Member": "Mitglied", "Banned on": "Gesperrt am",
+  "Block this member? Their posts will be hidden from your feed.": "Dieses Mitglied blockieren? Seine Beiträge werden in deinem Feed ausgeblendet.",
+  "Member blocked. You can manage blocked members in Account & sync settings.": "Mitglied blockiert. Du kannst blockierte Mitglieder unter Konto und Synchronisierung verwalten.",
+  "Manage members you have blocked in the community.": "Verwalte Mitglieder, die du in der Community blockiert hast.",
+  "Could not load blocked members.": "Blockierte Mitglieder konnten nicht geladen werden.", "Loading blocked members…": "Blockierte Mitglieder werden geladen …",
+  "No blocked members.": "Keine blockierten Mitglieder.", "Could not unblock this member.": "Dieses Mitglied konnte nicht entsperrt werden.", "Member unblocked.": "Mitglied entsperrt.",
+});
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
