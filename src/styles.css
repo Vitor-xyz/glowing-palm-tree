@@ -94,14 +94,14 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .sync-note{display:flex;justify-content:center;align-items:center;gap:7px;color:#99a19c;font-size:10px;margin-top:17px}
 .sync-pulse{width:6px;height:6px;background:#e5ae69}
 .modal-backdrop{position:fixed;inset:0;background:#17241f69;display:grid;place-items:center;padding:20px;z-index:5}
-.entry-modal{background:#fff;width:min(440px,100%);border-radius:16px;padding:24px;box-shadow:0 20px 70px #11241b36;display:grid;gap:16px}
+.entry-modal{background:#fff;width:min(560px,100%);min-width:0;max-width:100%;max-height:calc(100dvh - 40px);grid-template-columns:minmax(0,1fr);overflow-x:hidden;overflow-y:auto;border-radius:16px;padding:24px;box-shadow:0 20px 70px #11241b36;display:grid;gap:16px}.entry-modal>*{min-width:0;max-width:100%}.entry-modal :is(input,select,textarea){width:100%;min-width:0;max-width:100%}
 .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:3px}
 .modal-head h2{font-size:20px}.modal-head .eyebrow{margin-bottom:6px}
 .entry-modal label{display:grid;gap:7px;font-size:11px;font-weight:700;color:#53645b}
 .entry-modal input,.entry-modal select{height:40px;border:1px solid #e1e6e0;border-radius:8px;background:#fff;padding:0 11px;color:#34443e;font-size:12px;outline:none}
 .entry-modal input:focus,.entry-modal select:focus{border-color:#74ae88;box-shadow:0 0 0 3px #e4f3e9}
 .entry-modal input::placeholder{color:#a7afaa}.optional{font-size:10px;color:#98a29b;font-weight:400}
-.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:5px}
+.modal-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:5px;min-width:0}
 .secondary-button{height:38px;padding:0 13px;border:1px solid #e4e8e3;background:#fff;border-radius:8px;color:#64716a;font-size:11px;font-weight:600}
 .modal-actions .primary-button{height:38px}
 @media(max-width:1050px){.content{padding:32px 28px}.topbar{padding:0 28px}.sidebar{width:210px}.main-panel{margin-left:210px}.dashboard-grid{grid-template-columns:1fr}.nutrition-panel{display:none}.week-strip{grid-template-columns:1fr auto}.week-link{grid-column:2}.week-days{grid-column:1}}
@@ -122,8 +122,8 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .empty-state .text-button{margin-top:5px}
 .delete-button{height:30px;width:30px;display:grid;place-items:center;border:0;border-radius:7px;background:transparent;color:#a1aaa4}
 .delete-button:hover{background:#fff1ee;color:#b85f50}
-.form-two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.entry-form{max-height:min(90vh,760px);overflow:auto}
+.form-two-col{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.entry-form{max-height:calc(100dvh - 40px);overflow-y:auto;overflow-x:hidden}
 .entry-modal textarea{resize:vertical;min-height:68px;border:1px solid #e1e6e0;border-radius:8px;background:#fff;padding:10px 11px;color:#34443e;font:12px "DM Sans",sans-serif;outline:none}
 .entry-modal textarea:focus{border-color:#74ae88;box-shadow:0 0 0 3px #e4f3e9}
 .progress-panel{min-height:370px}
