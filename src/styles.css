@@ -310,3 +310,25 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .app-shell.theme-dark .settings-blocked-members,.app-shell.theme-dark .blocked-member-setting{border-color:#354139}
 .app-shell.theme-dark .settings-blocked-members h3{color:#dce6df}
 .app-shell.theme-dark .blocked-member-setting small{color:#a9b7ae}
+
+.community-ban-backdrop{background:rgba(9,17,13,.72);backdrop-filter:blur(8px)}
+.community-ban-dialog{width:min(540px,100%);gap:18px;border:1px solid #dce9df;box-shadow:0 28px 90px #07110b66}
+.community-ban-dialog .modal-head h2{font-size:21px}
+.community-ban-target{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #dfece2;border-radius:12px;background:linear-gradient(135deg,#f3faf5,#f7f8f5)}
+.community-ban-target>div:last-child{display:grid;gap:4px;min-width:0}
+.community-ban-target strong{font:700 14px Manrope,sans-serif;color:#253c34}
+.community-ban-target small{overflow-wrap:anywhere;color:#7a8780;font-size:10px}
+.community-ban-description{margin:0;color:#6b7971;font-size:12px;line-height:1.55}
+.community-ban-form{display:grid;gap:10px}
+.community-ban-form label{display:grid;gap:7px;font-size:12px;font-weight:700;color:#354940}
+.community-ban-form textarea{width:100%;min-height:112px;resize:vertical;padding:11px 12px;border:1px solid #dfe8df;border-radius:9px;background:#fff;color:#34443e;font:500 13px "DM Sans",sans-serif;outline:none}
+.community-ban-form textarea:focus{border-color:#70a986;box-shadow:0 0 0 3px #e3f2e7}
+.community-ban-form textarea::placeholder{color:#9aa59e}
+.community-ban-hint{color:#8a958e;font-size:10px}
+.community-ban-dialog .modal-actions{margin-top:5px}
+.app-shell.theme-dark .community-ban-dialog{background:#1a221e!important;border-color:#354139!important}
+.app-shell.theme-dark .community-ban-target{background:linear-gradient(135deg,#202923,#17211a);border-color:#354139}
+.app-shell.theme-dark .community-ban-target strong,.app-shell.theme-dark .community-ban-form label{color:#e5ece7}
+.app-shell.theme-dark .community-ban-target small,.app-shell.theme-dark .community-ban-description,.app-shell.theme-dark .community-ban-hint{color:#a9b7ae}
+.app-shell.theme-dark .community-ban-form textarea{background:#121815;border-color:#354139;color:#e5ece7}
+.app-shell.theme-dark .community-ban-form textarea::placeholder{color:#89958d}
