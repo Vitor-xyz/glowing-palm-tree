@@ -68,6 +68,7 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
   const [draft, setDraft] = useState<RoutineExercise[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [ready, setReady] = useState(false);
   const splits = ["Custom", "Push / Pull / Legs", "Upper / Lower", "Full Body", "Full Body Every Other Day", "Full Body x3"];
   useEffect(() => {
     let active = true;
@@ -76,20 +77,20 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
         if (userId && supabase) {
           const { data, error } = await supabase.from("training_routines").select("id,name,split,exercises").order("updated_at", { ascending: false });
           if (error) throw error;
-          if (active) setRoutines((data ?? []).map(row => ({ id:row.id as string,name:row.name as string,split:row.split as string,exercises:row.exercises as RoutineExercise[] })));
+          if (active) { setRoutines((data ?? []).map(row => ({ id:row.id as string,name:row.name as string,split:row.split as string,exercises:row.exercises as RoutineExercise[] }))); setReady(true); }
         } else {
           const saved = await Storage.getItem("glowingPalmTree.routines.v1");
-          if (active) setRoutines(saved ? JSON.parse(saved) as TrainingRoutine[] : []);
+          if (active) { setRoutines(saved ? JSON.parse(saved) as TrainingRoutine[] : []); setReady(true); }
         }
-      } catch (error) { Alert.alert("Routines unavailable", error instanceof Error ? error.message : "Could not load routines."); }
+      } catch (error) { if (active) { setReady(true); Alert.alert("Routines unavailable", error instanceof Error ? error.message : "Could not load routines."); } }
     };
     void load();
     return () => { active = false; };
   }, [userId]);
   useEffect(() => {
-    if (userId) return;
+    if (userId || !ready) return;
     void Storage.setItem("glowingPalmTree.routines.v1", JSON.stringify(routines)).catch(() => undefined);
-  }, [routines, userId]);
+  }, [routines, userId, ready]);
   useEffect(() => {
     const term = query.trim();
     if (!editing || term.length < 2) { setResults([]); setLoading(false); return; }
