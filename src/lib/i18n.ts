@@ -8,6 +8,8 @@ export const languageOptions: { value: Language; label: string }[] = [
   { value: "de", label: "Deutsch" },
 ];
 
+export const languageLocales: Record<Language, string> = { en: "en-GB", pt: "pt-PT", fr: "fr-FR", ru: "ru-RU", de: "de-DE" };
+
 const dictionaries: Record<Exclude<Language, "en">, Record<string, string>> = {
   pt: {
     "Today": "Hoje", "Training": "Treino", "Routines": "Rotinas", "Exercises": "Exercícios", "Nutrition": "Nutrição", "Progress": "Progresso", "Community": "Comunidade",
