@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, Menu, shell } = require("electron");
 const { autoUpdater } = require("electron-updater");
 const path = require("node:path");
 
@@ -36,6 +36,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   createWindow();
 
   if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
