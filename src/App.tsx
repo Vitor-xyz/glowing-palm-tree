@@ -72,13 +72,6 @@ function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
   };
 }
 
-function prettyDate(date: string) {
-  if (!date) return "";
-  return new Date(date + "T12:00:00").toLocaleDateString(undefined, {
-    weekday: "long", day: "numeric", month: "long",
-  });
-}
-
 type ProfilePhotoEditorProps = { file: File; onCancel: () => void; onApply: (file: File) => void };
 
 function ProfilePhotoEditor({ file, onCancel, onApply }: ProfilePhotoEditorProps) {
@@ -634,7 +627,7 @@ function App() {
           <span>Glowing Palm Tree</span>
         </a>
         <div className="workspace-label">{t("YOUR TRAINING")}</div>
-        <nav className="nav-list" aria-label="Main navigation">
+        <nav className="nav-list" aria-label={t("Main navigation")}>
           {([
             ["Today", LayoutDashboard], ["Training", Dumbbell], ["Routines", Check], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3], ["Community", Users],
           ] as const).map(([label, Icon]) => (
@@ -890,7 +883,7 @@ function App() {
             <strong>{t("Local mode is active"})</strong>
             <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
           </div> : user ? <div className="setup-notice">
-            <strong>Signed in as {displayedName}</strong><p>{t("Your account entries sync across devices. Local browser entries stay here until you import them."})</p>
+            <strong>{t("Signed in as")} {displayedName}</strong><p>{t("Your account entries sync across devices. Local browser entries stay here until you import them."})</p>
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
             <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>{t("Username"})<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><div className="profile-photo-field"><span className="profile-photo-label">Profile picture <span className="optional">{t("(optional)"})</span></span><div className="profile-photo-row">{(profileFilePreview || profileAvatarUrl) && <img className="profile-photo-preview" src={profileFilePreview || profileAvatarUrl} alt="Profile photo preview" />}<label className="photo-choose-button" htmlFor="profile-photo-input">{profileFile ? "Change photo" : "Choose photo"}</label><input id="profile-photo-input" className="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (!file) return; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setProfileMessage("Choose a JPG, PNG, or WebP image."); return; } if (file.size > 15 * 1024 * 1024) { setProfileMessage("Choose an image smaller than 15 MB."); return; } setProfileMessage(""); setProfileEditorFile(file); }} /></div>{profileFile && <span className="profile-file-name">{t("Photo cropped and ready to save."})</span>}</div>{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
