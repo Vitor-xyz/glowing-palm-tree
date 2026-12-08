@@ -343,7 +343,7 @@ export default function App() {
               <Text style={styles.cardTitle}>Training time</Text>
               <View style={styles.chart}>
                 {lastSevenDays.map((day) => <View style={styles.chartColumn} key={day.key}>
-                  <Text style={styles.chartValue}>{day.minutes ? day.minutes + "m" : ""}</Text>
+                  <Text style={styles.chartValue}>{day.minutes ? minutesLabel(day.minutes) : ""}</Text>
                   <View style={styles.chartTrack}><View style={[styles.chartFill, { height: Math.max(day.minutes ? 8 : 0, day.minutes / maxMinutes * 100) + "%" }]} /></View>
                   <Text style={styles.chartLabel}>{day.label}</Text>
                 </View>)}
