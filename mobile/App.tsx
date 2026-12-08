@@ -88,14 +88,15 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    if (!user || !supabase) { setProfileUsername(""); setProfileAvatarUrl(""); return () => { active = false; }; }
-    void supabase.auth.getUser().then(async ({ data }) => {
+    const client = supabase;
+    if (!user || !client) { setProfileUsername(""); setProfileAvatarUrl(""); return () => { active = false; }; }
+    void client.auth.getUser().then(async ({ data }) => {
       const current = data.user ?? user;
       const storedName = current.user_metadata?.username;
       if (active) setProfileUsername(typeof storedName === "string" ? storedName : current.email?.split("@")[0] ?? "Athlete");
       const avatarPath = current.user_metadata?.avatar_path;
       if (typeof avatarPath !== "string" || !avatarPath) { if (active) setProfileAvatarUrl(""); return; }
-      const { data: signed, error } = await supabase.storage.from("avatars").createSignedUrl(avatarPath, 86400);
+      const { data: signed, error } = await client.storage.from("avatars").createSignedUrl(avatarPath, 86400);
       if (active) setProfileAvatarUrl(error ? "" : signed.signedUrl);
     });
     return () => { active = false; };
