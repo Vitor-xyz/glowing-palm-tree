@@ -6,7 +6,7 @@ import {
 import { useTrainingData } from "./src/useTrainingData";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { isSupabaseConfigured, supabase } from "./src/supabase";
-import type { Entry, EntryKind, NewEntry } from "./src/types";
+import type { Entry, EntryKind, ExerciseLog, ExerciseSet, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
 
@@ -30,6 +30,29 @@ function minutesLabel(minutes: number) {
   return rest ? hours + "h " + rest + "m" : hours + "h";
 }
 function n(value: string) { return Math.max(0, Number(value) || 0); }
+
+type ExerciseSetDraft = { weight: string; reps: string };
+type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
+type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
+
+function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
+  const sessions: ExerciseSession[] = exerciseId ? entries.flatMap((entry) => (entry.exerciseLogs ?? [])
+    .filter((exercise) => exercise.exerciseId === exerciseId && exercise.sets.some((set) => set.reps > 0))
+    .map((exercise) => ({ entry, exercise })))
+    .sort((a, b) => (b.entry.date + b.entry.time).localeCompare(a.entry.date + a.entry.time)) : [];
+  const sets = sessions.flatMap(({ entry, exercise }) => exercise.sets
+    .filter((set) => set.reps > 0)
+    .map((set) => ({ date: entry.date, title: entry.title, weightKg: set.weightKg, reps: set.reps })));
+  const pointsByDate = new Map<string, number>();
+  for (const set of sets) pointsByDate.set(set.date, Math.max(pointsByDate.get(set.date) ?? 0, set.weightKg));
+  const points = [...pointsByDate.entries()].map(([date, bestWeightKg]) => ({ date, bestWeightKg })).sort((a, b) => a.date.localeCompare(b.date));
+  return {
+    sessions, sets, points,
+    bestWeightKg: sets.reduce((best, set) => Math.max(best, set.weightKg), 0),
+    estimatedOneRepMaxKg: sets.reduce((best, set) => Math.max(best, set.weightKg > 0 ? set.weightKg * (1 + set.reps / 30) : 0), 0),
+  };
+}
+
 
 export default function App() {
   const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
@@ -60,7 +83,7 @@ export default function App() {
   const [exerciseResults, setExerciseResults] = useState<ExerciseSearchResult[]>([]);
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
-  const [workoutExercises, setWorkoutExercises] = useState<ExerciseSearchResult[]>([]);
+  const [workoutExercises, setWorkoutExercises] = useState<WorkoutExerciseDraft[]>([]);
   const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
   const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
   const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
@@ -139,6 +162,8 @@ export default function App() {
     };
   });
   const maxMinutes = Math.max(30, ...lastSevenDays.map((day) => day.minutes));
+  const exerciseProgress = getExerciseProgress(entries, activeExerciseDemo?.id ?? null);
+  const exerciseChartMax = Math.max(1, ...exerciseProgress.points.map((point) => point.bestWeightKg));
 
   function openForm(next: EntryKind = section === "Nutrition" ? "Meal" : "Strength") {
     setKind(next);
@@ -185,16 +210,46 @@ export default function App() {
   }
 
   function addExerciseToWorkout() {
-    if (!activeExerciseDemo || workoutExercises.some((item) => item.id === activeExerciseDemo.id)) return;
-    const next = [...workoutExercises, activeExerciseDemo];
+    if (!activeExerciseDemo || workoutExercises.some((item) => item.exerciseId === activeExerciseDemo.id)) return;
+    const next = [...workoutExercises, {
+      exerciseId: activeExerciseDemo.id, name: activeExerciseDemo.name,
+      target: activeExerciseDemo.primaryMuscles.join(", ") || activeExerciseDemo.target || null,
+      equipment: activeExerciseDemo.equipment ?? null,
+      sets: [{ weight: "", reps: "" }],
+    }];
     setWorkoutExercises(next);
     setExercises(String(next.length));
   }
 
-  function removeExerciseFromWorkout(id: string) {
-    const next = workoutExercises.filter((item) => item.id !== id);
+  function startWorkoutWithExercise() {
+    if (!activeExerciseDemo) return;
+    const demo = activeExerciseDemo;
+    openForm("Strength");
+    setTitle("Strength training");
+    setWorkoutExercises([{ exerciseId: demo.id, name: demo.name, target: demo.primaryMuscles.join(", ") || demo.target || null, equipment: demo.equipment ?? null, sets: [{ weight: "", reps: "" }] }]);
+    setExercises("1");
+  }
+
+  function removeExerciseFromWorkout(exerciseId: string) {
+    const next = workoutExercises.filter((item) => item.exerciseId !== exerciseId);
     setWorkoutExercises(next);
     setExercises(String(next.length));
+  }
+
+  function updateWorkoutSet(exerciseId: string, setIndex: number, field: keyof ExerciseSetDraft, value: string) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId
+      ? { ...item, sets: item.sets.map((set, index) => index === setIndex ? { ...set, [field]: value } : set) }
+      : item));
+  }
+
+  function addWorkoutSet(exerciseId: string) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId ? { ...item, sets: [...item.sets, { weight: "", reps: "" }] } : item));
+  }
+
+  function removeWorkoutSet(exerciseId: string, setIndex: number) {
+    setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId && item.sets.length > 1
+      ? { ...item, sets: item.sets.filter((_, index) => index !== setIndex) }
+      : item));
   }
 
   async function searchFoodDatabase(searchTerm = foodQuery) {
@@ -258,6 +313,7 @@ export default function App() {
       nutrientData: kind === "Meal" && selectedFood ? scaleNutrients(selectedFood, n(foodServings)) : {},
       foodSource: kind === "Meal" && selectedFood ? "USDA FoodData Central" : undefined,
       foodFdcId: kind === "Meal" && selectedFood ? selectedFood.fdcId : undefined,
+      exerciseLogs: kind === "Strength" ? workoutExercises.map((item) => ({ exerciseId: item.exerciseId, name: item.name, target: item.target, equipment: item.equipment, sets: item.sets.filter((set) => n(set.reps) > 0).map((set) => ({ weightKg: n(set.weight), reps: Math.round(n(set.reps)) })) })) : [],
     };
     try {
       await addEntry(entry);
@@ -348,12 +404,12 @@ export default function App() {
                 <View style={styles.foodSearchRow}><TextInput style={[styles.input, styles.foodSearchInput]} value={exerciseQuery} onChangeText={(value) => { setExerciseQuery(value); setActiveExerciseDemo(null); }} placeholder="Search exercises" placeholderTextColor="#a1aaa4" autoCapitalize="none" /></View>
                 {!!exerciseResults.length && <><Text style={styles.fieldLabel}>EQUIPMENT FILTER</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{["All equipment",...Array.from(new Set(exerciseResults.map(item=>item.equipment).filter((value): value is string=>Boolean(value))))].map(value=><Pressable key={value} onPress={()=>setExerciseEquipmentFilter(value)} style={[styles.exerciseFilterChip,exerciseEquipmentFilter===value&&styles.exerciseFilterChipActive]}><Text style={styles.exerciseFilterText}>{value}</Text></Pressable>)}</ScrollView><Text style={styles.fieldLabel}>MUSCLE FILTER</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{["All muscles",...Array.from(new Set(exerciseResults.map(item=>item.target).filter((value): value is string=>Boolean(value))))].map(value=><Pressable key={value} onPress={()=>setExerciseMuscleFilter(value)} style={[styles.exerciseFilterChip,exerciseMuscleFilter===value&&styles.exerciseFilterChipActive]}><Text style={styles.exerciseFilterText}>{value}</Text></Pressable>)}</ScrollView></>}
                 {exerciseQuery.trim().length >= 2 && <Text style={styles.foodResultMeta}>{exerciseLoading ? "Searching exercises…" : exerciseResults.length ? "Tap an exercise to view its demo." : "No matches found. Try another name."}</Text>}
-                {exerciseResults.filter(item=>(exerciseEquipmentFilter==="All equipment"||item.equipment===exerciseEquipmentFilter)&&(exerciseMuscleFilter==="All muscles"||item.target===exerciseMuscleFilter)).map(item=><Pressable key={item.id} style={styles.foodResult} onPress={()=>void showExerciseDemo(item)}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><Text style={styles.link}>View</Text></Pressable>)}
+                {exerciseResults.filter(item=>(exerciseEquipmentFilter==="All equipment"||item.equipment===exerciseEquipmentFilter)&&(exerciseMuscleFilter==="All muscles"||item.target===exerciseMuscleFilter)).map(item=><Pressable key={item.id} style={styles.foodResult} onPress={()=>void showExerciseDemo(item)}><View style={styles.exerciseMobileThumb}>{item.thumbnail ? <Image source={{uri:item.thumbnail}} style={styles.exerciseThumbImage}/> : <Text style={styles.exerciseThumbFallback}>🏋️</Text>}</View><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[(item.primaryMuscles??[]).join(", ")||item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><Text style={styles.link}>View</Text></Pressable>)}
               </View>
               {activeExerciseDemo && <View style={styles.exerciseLibraryDetail}><Text style={styles.kicker}>EXERCISE DETAILS</Text><Text style={styles.exerciseLibraryTitle}>{activeExerciseDemo.name}</Text><Text style={styles.foodResultMeta}>{[activeExerciseDemo.equipment,activeExerciseDemo.target,activeExerciseDemo.difficulty].filter(Boolean).join(" · ")}</Text>
                 {activeExerciseDemo.media.mp4 ? <ExerciseDemoVideo key={activeExerciseDemo.id} uri={activeExerciseDemo.media.mp4}/> : <Text style={styles.foodResultMeta}>A video is not available for this exercise.</Text>}
                 <View style={styles.exerciseDetailTabs}>{(["Statistics","History","How to"] as const).map(tab=><Pressable key={tab} onPress={()=>setExerciseDetailTab(tab)} style={[styles.exerciseDetailTab,exerciseDetailTab===tab&&styles.exerciseDetailTabActive]}><Text style={[styles.exerciseFilterText,exerciseDetailTab===tab&&styles.exerciseDetailTabTextActive]}>{tab}</Text></Pressable>)}</View>
-                {exerciseDetailTab==="How to" ? <View style={styles.exerciseInstructions}>{activeExerciseDemo.instructions.length ? activeExerciseDemo.instructions.map((step,index)=><Text key={index} style={styles.foodResultMeta}>{index+1}. {step}</Text>) : <Text style={styles.foodResultMeta}>No instructions are available yet.</Text>}{activeExerciseDemo.tips.length>0&&<Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}</View> : <View style={styles.exerciseInstructions}><Text style={styles.foodResultTitle}>{exerciseDetailTab==="History"?"No exercise history yet":"Statistics will appear here"}</Text><Text style={styles.foodResultMeta}>Log exercise sets with weight and reps to build your personal {exerciseDetailTab.toLowerCase()}.</Text></View>}
+                {exerciseDetailTab==="How to" ? <View style={styles.exerciseInstructions}>{activeExerciseDemo.instructions.length ? activeExerciseDemo.instructions.map((step,index)=><Text key={index} style={styles.foodResultMeta}>{index+1}. {step}</Text>) : <Text style={styles.foodResultMeta}>No instructions are available yet.</Text>}{activeExerciseDemo.tips.length>0&&<Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}</View> : exerciseDetailTab==="Statistics" ? <View style={styles.exerciseInstructions}>{exerciseProgress.sets.length ? <><View style={styles.exerciseStatGrid}><View style={styles.exerciseStatCard}><Text style={styles.exerciseStatLabel}>BEST WEIGHT</Text><Text style={styles.exerciseStatValue}>{exerciseProgress.bestWeightKg ? exerciseProgress.bestWeightKg + " kg" : "Bodyweight"}</Text></View><View style={styles.exerciseStatCard}><Text style={styles.exerciseStatLabel}>EST. 1RM</Text><Text style={styles.exerciseStatValue}>{exerciseProgress.estimatedOneRepMaxKg ? exerciseProgress.estimatedOneRepMaxKg.toFixed(1) + " kg" : "—"}</Text></View><View style={styles.exerciseStatCard}><Text style={styles.exerciseStatLabel}>SETS</Text><Text style={styles.exerciseStatValue}>{exerciseProgress.sets.length}</Text></View></View><Text style={styles.foodResultTitle}>BEST WEIGHT BY SESSION</Text><View style={styles.exerciseWeightChart}>{exerciseProgress.points.slice(-12).map(point=><View key={point.date} style={styles.exerciseWeightColumn}><Text style={styles.exerciseWeightValue}>{point.bestWeightKg || "BW"}</Text><View style={styles.exerciseWeightTrack}><View style={[styles.exerciseWeightFill,{height:Math.max(8,point.bestWeightKg/exerciseChartMax*100)+"%"}]}/></View><Text style={styles.exerciseWeightDate}>{point.date.slice(5)}</Text></View>)}</View></> : <View style={styles.empty}><Text style={styles.emptyTitle}>No set data yet</Text><Text style={styles.emptyText}>Log this exercise with weight and reps to start your statistics.</Text></View>}</View> : <View style={styles.exerciseInstructions}>{exerciseProgress.sessions.length ? exerciseProgress.sessions.map(({entry,exercise})=>{const best=exercise.sets.filter(set=>set.reps>0).reduce((top,set)=>!top||set.weightKg>top.weightKg?set:top,null as ExerciseSet|null);return <View key={entry.id+exercise.exerciseId} style={styles.exerciseHistoryRow}><View style={styles.exerciseHistoryCopy}><Text style={styles.foodResultTitle}>{new Date(entry.date+"T12:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</Text><Text style={styles.foodResultMeta}>{entry.title}</Text></View><Text style={styles.exerciseHistoryBest}>{best ? best.weightKg ? best.weightKg+" kg × "+best.reps : "Bodyweight × "+best.reps : "—"}</Text><Text style={styles.foodResultMeta}>{exercise.sets.filter(set=>set.reps>0).length} sets</Text></View>}) : <View style={styles.empty}><Text style={styles.emptyTitle}>No exercise history yet</Text><Text style={styles.emptyText}>Logged sets for this exercise will appear here.</Text></View>}</View>}
               </View>}
               {!activeExerciseDemo && !exerciseQuery && <Text style={styles.emptyText}>Search the library to browse exercise demonstrations.</Text>}
             </View>
@@ -446,9 +502,9 @@ export default function App() {
                   {activeExerciseDemo.media.mp4 ? <ExerciseDemoVideo key={activeExerciseDemo.id} uri={activeExerciseDemo.media.mp4} /> : <Text style={styles.foodResultMeta}>A video is not available for this exercise.</Text>}
                   {activeExerciseDemo.instructions.map((step, index) => <Text key={index} style={styles.foodResultMeta}>{index + 1}. {step}</Text>)}
                   {activeExerciseDemo.tips.length > 0 && <Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}
-                  <Pressable style={styles.foodSearchButton} onPress={addExerciseToWorkout}><Text style={styles.foodSearchButtonText}>{workoutExercises.some((item) => item.id === activeExerciseDemo.id) ? "Added to workout" : "Add to workout"}</Text></Pressable>
+                  <Pressable style={styles.foodSearchButton} onPress={startWorkoutWithExercise}><Text style={styles.foodSearchButtonText}>Log this exercise</Text></Pressable>
                 </View>}
-                {!!workoutExercises.length && <View style={styles.exerciseWorkoutList}><Text style={styles.foodResultTitle}>IN THIS WORKOUT</Text>{workoutExercises.map((item) => <View key={item.id} style={styles.exerciseWorkoutRow}><Text style={styles.foodResultTitle}>{item.name}</Text><Pressable onPress={() => removeExerciseFromWorkout(item.id)}><Text style={styles.link}>Remove</Text></Pressable></View>)}</View>}
+                {!!workoutExercises.length && <View style={styles.exerciseWorkoutList}><Text style={styles.foodResultTitle}>IN THIS WORKOUT</Text>{workoutExercises.map(item=><View key={item.exerciseId} style={styles.workoutExerciseCard}><View style={styles.exerciseWorkoutRow}><Text style={styles.foodResultTitle}>{item.name}</Text><Pressable onPress={()=>removeExerciseFromWorkout(item.exerciseId)}><Text style={styles.link}>Remove</Text></Pressable></View><View style={styles.workoutSetHeader}><Text style={styles.workoutSetHeaderText}>SET</Text><Text style={styles.workoutSetHeaderText}>WEIGHT (KG)</Text><Text style={styles.workoutSetHeaderText}>REPS</Text></View>{item.sets.map((set,index)=><View key={index} style={styles.workoutSetRow}><Text style={styles.workoutSetNumber}>{index+1}</Text><TextInput style={styles.workoutSetInput} value={set.weight} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"weight",value)} placeholder="0" placeholderTextColor="#a1aaa4" keyboardType="decimal-pad"/><TextInput style={styles.workoutSetInput} value={set.reps} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"reps",value)} placeholder="8" placeholderTextColor="#a1aaa4" keyboardType="number-pad"/><Pressable onPress={()=>removeWorkoutSet(item.exerciseId,index)} disabled={item.sets.length===1}><Text style={styles.removeWorkoutSet}>×</Text></Pressable></View>)}<Pressable style={styles.addWorkoutSet} onPress={()=>addWorkoutSet(item.exerciseId)}><Text style={styles.link}>＋ Add set</Text></Pressable></View>)}</View>}
                 <Text style={styles.foodAttribution}>Demonstrations and instructions by WorkoutX.</Text>
               </View>}
               {kind === "Meal" && <View style={styles.foodPicker}>
@@ -569,6 +625,11 @@ const styles = StyleSheet.create({
   foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
   foodPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10 },
   exerciseLibrary: { gap: 8, padding: 14, backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#edeee9" },
+  exerciseMobileThumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: "#eaf3eb", alignItems: "center", justifyContent: "center", overflow: "hidden" }, exerciseThumbImage: { width: "100%", height: "100%" }, exerciseThumbFallback: { fontSize: 17 },
+  exerciseStatGrid: { flexDirection: "row", gap: 6, marginBottom: 8 }, exerciseStatCard: { flex: 1, minHeight: 65, padding: 8, backgroundColor: "#f6f8f5", borderRadius: 8, borderWidth: 1, borderColor: "#e8eee8" }, exerciseStatLabel: { fontSize: 7, color: "#85918b", fontWeight: "800" }, exerciseStatValue: { fontSize: 11, color: "#2d4d3d", fontWeight: "800", marginTop: 7 },
+  exerciseWeightChart: { height: 140, flexDirection: "row", alignItems: "flex-end", gap: 7, paddingTop: 10, borderBottomWidth: 1, borderBottomColor: "#e8eee8" }, exerciseWeightColumn: { flex: 1, height: "100%", alignItems: "center", justifyContent: "flex-end", gap: 5 }, exerciseWeightValue: { fontSize: 7, color: "#829087" }, exerciseWeightTrack: { height: "76%", width: "58%", justifyContent: "flex-end", backgroundColor: "#f0f3ef", borderRadius: 5, overflow: "hidden" }, exerciseWeightFill: { width: "100%", backgroundColor: "#69b98a", borderRadius: 5 }, exerciseWeightDate: { fontSize: 7, color: "#829087" },
+  exerciseHistoryRow: { flexDirection: "row", alignItems: "center", gap: 7, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: "#edf0ea" }, exerciseHistoryCopy: { flex: 1 }, exerciseHistoryBest: { color: "#39754f", fontSize: 9, fontWeight: "700" },
+  workoutExerciseCard: { padding: 9, borderWidth: 1, borderColor: "#e8eee8", borderRadius: 9, backgroundColor: "#fff", gap: 5 }, workoutSetHeader: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 7 }, workoutSetHeaderText: { flex: 1, fontSize: 7, color: "#89938e", fontWeight: "800" }, workoutSetRow: { flexDirection: "row", alignItems: "center", gap: 7 }, workoutSetNumber: { width: 18, fontSize: 9, color: "#718078" }, workoutSetInput: { flex: 1, minWidth: 0, height: 34, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 6, paddingHorizontal: 7, color: "#34443e", fontSize: 10 }, removeWorkoutSet: { width: 18, fontSize: 17, color: "#478260", textAlign: "center" }, addWorkoutSet: { alignSelf: "flex-start", paddingVertical: 5 },
   exerciseLibraryPanel: { marginTop: 9, padding: 10, backgroundColor: "#f7f9f6", borderRadius: 10, gap: 6 },
   exerciseLibraryDetail: { marginTop: 12, padding: 13, backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: "#edeee9", gap: 8 },
   exerciseLibraryTitle: { fontSize: 18, fontWeight: "800", color: "#253c34" },
