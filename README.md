@@ -1,42 +1,26 @@
 # Glowing Palm Tree
 
-Glowing Palm Tree brings endurance workouts, strength training, and nutrition into one daily training log.
+Keep your workouts, training progress, and nutrition in one place.
 
-## Use the web app
+## Open the app
 
-The web beta is published at [glowing-palm-tree on GitHub Pages](https://vitor-xyz.github.io/glowing-palm-tree/). It works in desktop and mobile browsers. Signed-in users can sync entries across devices through Supabase.
+Use Glowing Palm Tree in a [web browser](https://vitor-xyz.github.io/glowing-palm-tree/). It works on desktop and mobile screens. A native iOS or Android store app is not available yet.
 
-## Install the Windows PC app
+For Windows, download the latest installer from [GitHub Releases](https://github.com/Vitor-xyz/glowing-palm-tree/releases/latest). The installed version checks for updates when it starts. The portable version must be replaced manually when an update is released.
 
-A Windows 64-bit installer and portable .exe are published through GitHub Actions.
+## Getting started
 
-To create a beta release:
+1. Create an account or sign in. Use the same account on each device to sync your records.
+2. Use **Today** to see your daily activity and add entries.
+3. Use **Training** to record cardio or strength workouts, including exercises, sets, reps, and weight.
+4. Use **Routines** to save workouts you repeat.
+5. Use **Nutrition** to search foods, log meals, and set daily nutrition goals.
+6. Open **Account & sync** in Settings to change between Bright and Dark appearance.
 
-1. Open the repository’s **Actions** tab.
-2. Select **Build Windows desktop app** and choose **Run workflow**.
-3. When the workflow finishes, open **Releases** and publish the draft release.
-4. Download the **Glowing Palm Tree Setup** installer. The portable .exe is also available, but portable copies need to be replaced manually for updates.
+## Community
 
-The installed app checks for published beta updates when it starts, downloads updates in the background, and installs them when the app closes. The first update-enabled release is version 0.1.1; people who installed an earlier Windows build need to install 0.1.1 once manually. Increase the version in package.json before building each future release.
+Community posts are visible to signed-in members. You can share progress, comment, react, report a post, or block a member. Please avoid sharing sensitive personal information in posts.
 
-The Windows beta is unsigned. Windows may show an “unknown publisher” warning when installing or opening it. This is expected until the app has a code-signing certificate.
+## Your records
 
-## Run the PC app from source
-
-1. Install Node.js LTS.
-2. Run `npm install` from the repository root.
-3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to a local `.env` file to enable shared accounts. Without them, the app uses local storage.
-4. If this is a new Supabase project, run all SQL migrations in `supabase/migrations/` in timestamp order. If you already set up Glowing Palm Tree, run only the new migration you have not applied yet; for the community feed, run `202612080003_create_community.sql`. In Supabase Auth URL settings, allow the web beta URL as a redirect.
-5. For food search, set `USDA_FDC_API_KEY` as a Supabase secret and deploy `food-search`.
-6. For exercise demonstrations, set `WORKOUTX_API_KEY` as a Supabase secret and deploy `exercise-search`.
-7. Run `npm run dev` for the web development app, or `npm run desktop:package` to build Windows desktop files locally.
-
-The USDA API key and WorkoutX API key stay in Supabase Function secrets; do not put them in the desktop app’s `.env`. Food and exercise lookup require their respective deployed Supabase Functions.
-
-## Phone app
-
-The Expo + React Native app in `mobile/` supports Android and iOS. Use the same Supabase project values in `mobile/.env`, then run `npm install` and `npx expo start` from `mobile/`.
-
-Both clients use Supabase Auth and the same training entries table when signed in. Row-level security limits each account to its own entries. Local mode keeps records in that device or browser.
-
-See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for product direction.
+When signed in, your training records sync to your account so you can use them on another device. In local mode, records stay in the current browser or app.
