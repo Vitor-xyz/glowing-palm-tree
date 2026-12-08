@@ -113,6 +113,19 @@ const extraTranslations: Record<Exclude<Language, "en">, Record<string, string>>
   },
 };
 
+Object.assign(extraTranslations.pt, {
+  Strength: "Força", Run: "Corrida", Ride: "Ciclismo", Walk: "Caminhada", Meal: "Refeição", Custom: "Personalizado", "selected day": "dia selecionado", today: "hoje", workout: "treino", workouts: "treinos", "meals logged": "refeições registradas", "Sign in": "Entrar", "Main navigation": "Navegação principal", "Permanently remove this post and its comments?": "Remover esta publicação e seus comentários permanentemente?",
+});
+Object.assign(extraTranslations.fr, {
+  Strength: "Renforcement", Run: "Course", Ride: "Vélo", Walk: "Marche", Meal: "Repas", Custom: "Personnalisé", "selected day": "jour sélectionné", today: "aujourd’hui", workout: "séance", workouts: "séances", "meals logged": "repas enregistrés", "Sign in": "Se connecter", "Main navigation": "Navigation principale", "Permanently remove this post and its comments?": "Supprimer définitivement cette publication et ses commentaires ?",
+});
+Object.assign(extraTranslations.ru, {
+  Strength: "Силовая", Run: "Бег", Ride: "Велоспорт", Walk: "Ходьба", Meal: "Приём пищи", Custom: "Своя программа", "selected day": "выбранный день", today: "сегодня", workout: "тренировка", workouts: "тренировки", "meals logged": "записано приёмов пищи", "Sign in": "Войти", "Main navigation": "Главная навигация", "Permanently remove this post and its comments?": "Удалить эту публикацию и комментарии без возможности восстановления?",
+});
+Object.assign(extraTranslations.de, {
+  Strength: "Krafttraining", Run: "Lauf", Ride: "Radfahren", Walk: "Gehen", Meal: "Mahlzeit", Custom: "Benutzerdefiniert", "selected day": "ausgewählter Tag", today: "heute", workout: "Training", workouts: "Trainings", "meals logged": "Mahlzeiten erfasst", "Sign in": "Anmelden", "Main navigation": "Hauptnavigation", "Permanently remove this post and its comments?": "Diesen Beitrag und seine Kommentare dauerhaft entfernen?",
+});
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
