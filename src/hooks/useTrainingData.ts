@@ -65,7 +65,8 @@ export function useTrainingData() {
   }, [localEntries]);
 
   useEffect(() => {
-    if (!supabase || !user) {
+    const client = supabase;
+    if (!client || !user) {
       setLoadingEntries(false);
       return;
     }
@@ -77,7 +78,7 @@ export function useTrainingData() {
       setCloudEntries((current) => [...current.filter((item) => item.id !== entry.id), entry]
         .sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)));
     };
-    const channel = supabase
+    const channel = client
       .channel("training-entries-" + user.id)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "training_entries", filter: "user_id=eq." + user.id }, (payload) => {
         upsert(payload.new as TrainingEntryRow);
@@ -104,7 +105,7 @@ export function useTrainingData() {
 
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      void client.removeChannel(channel);
     };
   }, [user?.id]);
 
