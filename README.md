@@ -8,16 +8,16 @@ The web beta is published at [glowing-palm-tree on GitHub Pages](https://vitor-x
 
 ## Install the Windows PC app
 
-A Windows 64-bit installer and portable .exe are built by GitHub Actions.
+A Windows 64-bit installer and portable .exe are published through GitHub Actions.
 
 To create a beta release:
 
 1. Open the repository’s **Actions** tab.
-2. Select **Build Windows desktop app**.
-3. Choose **Run workflow** and keep the suggested tag, such as `v0.1.0-beta.1`.
-4. When it finishes, open **Releases** and download either the setup installer or portable app.
+2. Select **Build Windows desktop app** and choose **Run workflow**.
+3. When the workflow finishes, open **Releases** and publish the draft release.
+4. Download the **Glowing Palm Tree Setup** installer. The portable .exe is also available, but portable copies need to be replaced manually for updates.
 
-The workflow builds the app with the Supabase URL and publishable key stored in the repository’s Actions secrets. The PC app uses the same account as the web and phone clients.
+The installed app checks for published beta updates when it starts, downloads updates in the background, and installs them when the app closes. The first update-enabled release is version 0.1.1; people who installed an earlier Windows build need to install 0.1.1 once manually. Increase the version in package.json before building each future release.
 
 The Windows beta is unsigned. Windows may show an “unknown publisher” warning when installing or opening it. This is expected until the app has a code-signing certificate.
 
