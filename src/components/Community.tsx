@@ -257,6 +257,29 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     setMessage("Post removed."); await refresh();
   }
 
+  function isMemberBanned(memberId: string) {
+    return bannedMembers.some((item) => item.user_id === memberId);
+  }
+
+  async function banMember(memberId: string) {
+    if (!user || !supabase || memberId === user.id || !window.confirm(t("Ban this member from viewing and posting in the community?"))) return;
+    const ban: CommunityBan = { user_id: memberId, moderator_id: user.id, reason: t("Banned by moderator."), created_at: new Date().toISOString() };
+    const { error } = await supabase.from("community_bans").insert(ban);
+    if (error) { setMessage(error.message); return; }
+    setBannedMembers((current) => [...current.filter((item) => item.user_id !== memberId), ban]);
+    setMessage(t("Member banned from the community."));
+    await refresh();
+  }
+
+  async function unbanMember(memberId: string) {
+    if (!supabase) return;
+    const { error } = await supabase.from("community_bans").delete().eq("user_id", memberId);
+    if (error) { setMessage(error.message); return; }
+    setBannedMembers((current) => current.filter((item) => item.user_id !== memberId));
+    setMessage(t("Member unbanned."));
+    await refresh();
+  }
+
   async function reviewReport(reportId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_reports").update({ status: "reviewed" }).eq("id", reportId);
