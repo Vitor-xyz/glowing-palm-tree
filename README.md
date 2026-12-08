@@ -1,60 +1,42 @@
 # Glowing Palm Tree
 
-A TypeScript app for bringing endurance workouts, strength training, and nutrition into one daily log application.
+Glowing Palm Tree brings endurance workouts, strength training, and nutrition into one daily training log.
 
-## PC app
+## Use the web app
 
-The responsive React and TypeScript app supports adding and deleting workouts and meals, browsing dates and training history, searching logs, and viewing daily totals and a seven-day training chart. Meal logging can search USDA FoodData Central and save the selected food’s portion, macro totals, available micronutrients, and source record. Signed-in users can choose a username and profile photo, shared through the account. It saves locally in the browser by default. When Supabase is configured, users can create an account and sync entries between clients.
+The web beta is published at [glowing-palm-tree on GitHub Pages](https://vitor-xyz.github.io/glowing-palm-tree/). It works in desktop and mobile browsers. Signed-in users can sync entries across devices through Supabase.
 
-## Phone app
+## Install the Windows PC app
 
-The Expo + React Native app in `mobile/` supports the same daily workout and meal logging on Android and iOS, including USDA food search and saved nutrient details, plus the shared account username and profile photo. It saves locally on the phone and uses the same Supabase account and training entries table when configured.
+A Windows 64-bit installer and portable .exe are built by GitHub Actions.
 
-## Start the PC app
+To create a beta release:
+
+1. Open the repository’s **Actions** tab.
+2. Select **Build Windows desktop app**.
+3. Choose **Run workflow** and keep the suggested tag, such as `v0.1.0-beta.1`.
+4. When it finishes, open **Releases** and download either the setup installer or portable app.
+
+The workflow builds the app with the Supabase URL and publishable key stored in the repository’s Actions secrets. The PC app uses the same account as the web and phone clients.
+
+The Windows beta is unsigned. Windows may show an “unknown publisher” warning when installing or opening it. This is expected until the app has a code-signing certificate.
+
+## Run the PC app from source
 
 1. Install Node.js LTS.
 2. Run `npm install` from the repository root.
-3. Copy `.env.example` to `.env` and add a Supabase project URL and publishable key to enable shared accounts. Leave them blank to use local browser storage.
-4. Apply the three SQL files in `supabase/migrations/` in order: `202612070001_create_training_entries.sql`, `202612070002_add_food_nutrients.sql`, then `202612070003_create_private_avatars.sql`.
-5. Install the [Supabase CLI](https://supabase.com/docs/guides/cli), sign in and link your project. Get a free USDA API key from [FoodData Central](https://fdc.nal.usda.gov/api-key-signup.html), then store it as a server secret with `supabase secrets set USDA_FDC_API_KEY=your_key`.
-6. Deploy the secure lookup function with `supabase functions deploy food-search`.
-7. Run `npm run dev` and open the local address printed by Vite.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to a local `.env` file to enable shared accounts. Without them, the app uses local storage.
+4. Run all SQL migrations in `supabase/migrations/` in timestamp order. In Supabase Auth URL settings, allow the web beta URL as a redirect.
+5. For food search, set `USDA_FDC_API_KEY` as a Supabase secret and deploy `food-search`.
+6. For exercise demonstrations, set `WORKOUTX_API_KEY` as a Supabase secret and deploy `exercise-search`.
+7. Run `npm run dev` for the web development app, or `npm run desktop:package` to build Windows desktop files locally.
 
-## Start the phone app
+The USDA API key and WorkoutX API key stay in Supabase Function secrets; do not put them in the desktop app’s `.env`. Food and exercise lookup require their respective deployed Supabase Functions.
 
-1. Copy `mobile/.env.example` to `mobile/.env` with the same Supabase values (or leave them blank for local mode).
-2. Apply the same three database migrations and deploy the `food-search` function as described above.
-3. In `mobile/`, run `npm install`.
-4. Run `npx expo start` and open the app in Expo Go on a phone or emulator.
+## Phone app
 
-The web and phone clients keep local records separate from account records. When signed in, both use Supabase Auth and the same Postgres table; row-level security limits each account to its own entries.
+The Expo + React Native app in `mobile/` supports Android and iOS. Use the same Supabase project values in `mobile/.env`, then run `npm install` and `npx expo start` from `mobile/`.
 
-The USDA API key stays in Supabase’s function secrets and is never placed in either app’s `.env` file. Food search requires the app’s Supabase connection and the deployed function; manual meal entry remains available without it. USDA food composition data is sourced from [USDA FoodData Central](https://fdc.nal.usda.gov/).
+Both clients use Supabase Auth and the same training entries table when signed in. Row-level security limits each account to its own entries. Local mode keeps records in that device or browser.
 
 See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for product direction.
-
-
-## Exercise demonstrations
-
-Strength entries can search and preview exercise demonstrations from WorkoutX. The WorkoutX API key is kept in Supabase and is never placed in the app bundle.
-
-1. Create a WorkoutX developer account and copy an API key from its developer portal.
-2. From the repository root, set the key as a Supabase secret: `npx supabase secrets set WORKOUTX_API_KEY=your_key`.
-3. Deploy the proxy: `npx supabase functions deploy exercise-search`.
-4. Install the mobile video player dependency from the mobile directory with `npm install`.
-
-WorkoutX free access is limited and watermarked. Review the provider's current plan and media terms before any commercial release. Store exercise IDs, not its temporary video URLs.
-
-
-## Share a web beta
-
-The web app is published from the `main` branch to GitHub Pages by `.github/workflows/deploy-pages.yml`.
-
-Before the first deployment:
-
-1. In GitHub, open **Settings → Secrets and variables → Actions** and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as repository secrets. Use the same values from your local `.env`; do not commit `.env`.
-2. In **Settings → Pages**, allow GitHub Actions to publish the site. GitHub Pages can publish from a private repository only on plans that include private-repository Pages.
-3. Run all SQL migrations in `supabase/migrations/` in timestamp order. In Supabase Auth URL settings, allow `https://Vitor-xyz.github.io/glowing-palm-tree/` as a redirect URL.
-4. Push to `main` or manually run **Deploy web beta** under the repository’s Actions tab.
-
-The first run publishes the web app at `https://Vitor-xyz.github.io/glowing-palm-tree/`. The Actions run shows whether the build and deploy succeeded. The app can then be opened from desktop or mobile browsers and shared with testers.
