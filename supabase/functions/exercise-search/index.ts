@@ -18,7 +18,13 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function muscleGroups(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value.map((muscle) => typeof muscle === "string" ? muscle : String((muscle as Record<string, unknown>).group ?? "")).filter(Boolean);
+}
+
 function exerciseSummary(item: Record<string, unknown>) {
+  const media = (item.media ?? {}) as Record<string, unknown>;
   return {
     id: String(item.id ?? ""),
     name: String(item.name ?? "Exercise"),
@@ -27,6 +33,9 @@ function exerciseSummary(item: Record<string, unknown>) {
     target: typeof item.target === "string" ? item.target : null,
     equipment: typeof item.equipment === "string" ? item.equipment : null,
     difficulty: typeof item.difficulty === "string" ? item.difficulty : null,
+    thumbnail: httpsUrl(media.poster),
+    primaryMuscles: muscleGroups(item.primaryMuscles),
+    secondaryMuscles: muscleGroups(item.secondaryMuscles),
   };
 }
 
@@ -84,7 +93,8 @@ Deno.serve(async (request: Request) => {
       ...exerciseSummary(item),
       instructions: Array.isArray(item.instructions) ? item.instructions.filter((step) => typeof step === "string") : [],
       tips: Array.isArray(item.tips) ? item.tips.filter((tip) => typeof tip === "string") : [],
-      primaryMuscles: Array.isArray(item.primaryMuscles) ? item.primaryMuscles.map((muscle) => typeof muscle === "string" ? muscle : String((muscle as Record<string, unknown>).group ?? "")).filter(Boolean) : [],
+      primaryMuscles: muscleGroups(item.primaryMuscles),
+      secondaryMuscles: muscleGroups(item.secondaryMuscles),
       media: { mp4: httpsUrl(media.mp4), poster: httpsUrl(media.poster), expiresAt: typeof media.expiresAt === "string" ? media.expiresAt : null },
     });
   } catch {
