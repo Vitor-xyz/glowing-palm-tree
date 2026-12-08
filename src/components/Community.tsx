@@ -63,7 +63,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
         client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", signedInUser.id),
       ]);
       if (!active) return;
-      if (postResult.error) { setMessage("Community is not ready yet. Apply the community database migration in Supabase."); return; }
+      if (postResult.error) { setMessage("Community could not load: " + postResult.error.message); return; }
       const moderator = Boolean(moderatorResult.data);
       setIsModerator(moderator);
       setBlocks((blockResult.data ?? []) as Block[]);
