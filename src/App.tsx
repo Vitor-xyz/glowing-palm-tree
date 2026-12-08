@@ -42,7 +42,9 @@ function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
     .map((set) => ({ date: entry.date, title: entry.title, weightKg: set.weightKg, reps: set.reps })));
   const pointsByDate = new Map<string, number>();
   for (const set of sets) pointsByDate.set(set.date, Math.max(pointsByDate.get(set.date) ?? 0, set.weightKg));
-  const points = [...pointsByDate.entries()].map(([date, bestWeightKg]) => ({ date, bestWeightKg })).sort((a, b) => a.date.localeCompare(b.date));
+  const cutoffDate = new Date(); cutoffDate.setDate(cutoffDate.getDate() - 84);
+  const cutoff = cutoffDate.toISOString().slice(0, 10);
+  const points = [...pointsByDate.entries()].filter(([date]) => date >= cutoff).map(([date, bestWeightKg]) => ({ date, bestWeightKg })).sort((a, b) => a.date.localeCompare(b.date));
   return {
     sessions, sets, points,
     bestWeightKg: sets.reduce((best, set) => Math.max(best, set.weightKg), 0),
