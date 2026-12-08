@@ -5,7 +5,7 @@ import {
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
 import { VideoView, useVideoPlayer } from "expo-video";
-import { isSupabaseConfigured, supabase } from "./src/supabase";
+import { isSupabaseConfigured, supabase, Storage } from "./src/supabase";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
