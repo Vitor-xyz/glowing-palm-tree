@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.vitorxyz.traininghub"
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }
