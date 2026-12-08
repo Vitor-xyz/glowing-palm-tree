@@ -41,6 +41,7 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [accountUsername, setAccountUsername] = useState("");
+  const [accountSubmitting, setAccountSubmitting] = useState(false);
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [formError, setFormError] = useState("");
@@ -271,11 +272,21 @@ export default function App() {
   }
 
   async function submitAccount() {
-    if (accountMode === "signup" && (accountUsername.trim().length < 2 || accountUsername.trim().length > 24)) { Alert.alert("Choose a username", "Use between 2 and 24 characters."); return; }
-    const ok = accountMode === "signin"
-      ? await signIn(email.trim(), password)
-      : await signUp(email.trim(), password, accountUsername.trim());
-    if (ok && accountMode === "signin") setShowAccount(false);
+    if (accountSubmitting) return;
+    if (!email.trim() || !password) { setMessage("Enter your email and password."); return; }
+    if (accountMode === "signup" && (accountUsername.trim().length < 2 || accountUsername.trim().length > 24)) { setMessage("Choose a username between 2 and 24 characters."); return; }
+    setAccountSubmitting(true);
+    setMessage(accountMode === "signin" ? "Signing in…" : "Creating account…");
+    try {
+      const ok = accountMode === "signin"
+        ? await signIn(email.trim(), password)
+        : await signUp(email.trim(), password, accountUsername.trim());
+      if (ok && accountMode === "signin") setShowAccount(false);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "The account request failed. Check your connection and try again.");
+    } finally {
+      setAccountSubmitting(false);
+    }
   }
 
   async function importLocalData() {
@@ -458,7 +469,7 @@ export default function App() {
             {accountMode === "signup" && <><Field label="USERNAME" value={accountUsername} onChangeText={setAccountUsername} placeholder="Choose a username" autoCapitalize="none" /><Text style={styles.helper}>You can add a profile picture later; it’s optional.</Text></>}
             {!!message && <Text style={styles.errorText}>{message}</Text>}
             <Text style={styles.helper}>Use the same account on your phone and PC.</Text>
-            <Pressable style={styles.saveButton} onPress={() => void submitAccount()}><Text style={styles.saveText}>{accountMode === "signin" ? "Sign in" : "Create account"}</Text></Pressable>
+            <Pressable style={[styles.saveButton, accountSubmitting && { opacity: 0.7 }]} disabled={accountSubmitting} onPress={() => void submitAccount()}><Text style={styles.saveText}>{accountSubmitting ? (accountMode === "signin" ? "Signing in…" : "Creating account…") : accountMode === "signin" ? "Sign in" : "Create account"}</Text></Pressable>
           </View>}
         </View></View>
       </Modal>
