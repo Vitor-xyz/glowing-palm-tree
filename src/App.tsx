@@ -10,7 +10,7 @@ import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
 
-type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises";
+type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines";
 const iconFor: Record<EntryKind, typeof Activity> = {
   Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
 };
@@ -28,6 +28,8 @@ function minutesLabel(minutes: number) {
 }
 
 
+type RoutineExercise = { exerciseId: string; name: string; target: string | null; equipment: string | null; plannedSets: number; plannedReps: number };
+type TrainingRoutine = { id: string; name: string; split: string; exercises: RoutineExercise[] };
 type ExerciseSetDraft = { weight: string; reps: string };
 type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
@@ -91,6 +93,12 @@ function App() {
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
   const [workoutExercises, setWorkoutExercises] = useState<WorkoutExerciseDraft[]>([]);
+  const [routines, setRoutines] = useState<TrainingRoutine[]>(() => { try { return JSON.parse(localStorage.getItem("glowingPalmTree.routines.v1") || "[]") as TrainingRoutine[]; } catch { return []; } });
+  const [routineName, setRoutineName] = useState("");
+  const [routineSplit, setRoutineSplit] = useState("Custom");
+  const [routineDraftExercises, setRoutineDraftExercises] = useState<RoutineExercise[]>([]);
+  const [routineEditing, setRoutineEditing] = useState(false);
+  const [routineSaving, setRoutineSaving] = useState(false);
   const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
   const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
   const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
@@ -105,13 +113,25 @@ function App() {
   const foodSearchRequest = useRef(0);
 
   useEffect(() => {
-    const libraryOpen = section === "Exercises" && !showForm;
+    const libraryOpen = (section === "Exercises" || section === "Routines") && !showForm;
     if ((!libraryOpen && (!showForm || kind !== "Strength")) || activeExerciseDemo) return;
     const query = exerciseQuery.trim();
     if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
     const timer = window.setTimeout(() => { void searchExerciseLibrary(query); }, 350);
     return () => { window.clearTimeout(timer); exerciseSearchRequest.current += 1; };
   }, [exerciseQuery, showForm, kind, activeExerciseDemo, section]);
+
+  useEffect(() => {
+    if (!user) { try { localStorage.setItem("glowingPalmTree.routines.v1", JSON.stringify(routines)); } catch { /* local storage unavailable */ } return; }
+    if (!supabase) return;
+    let active = true;
+    void supabase.from("training_routines").select("id,name,split,exercises").order("updated_at", { ascending: false }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setMessage("Could not load routines: " + error.message); return; }
+      setRoutines((data ?? []).map((row) => ({ id: row.id as string, name: row.name as string, split: row.split as string, exercises: row.exercises as RoutineExercise[] })));
+    });
+    return () => { active = false; };
+  }, [user?.id]);
 
   useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
@@ -243,6 +263,43 @@ function App() {
     setWorkoutExercises((current) => current.map((item) => item.exerciseId === exerciseId && item.sets.length > 1
       ? { ...item, sets: item.sets.filter((_, index) => index !== setIndex) }
       : item));
+  }
+
+  async function saveRoutine() {
+    if (routineName.trim().length < 2 || !routineDraftExercises.length) return;
+    setRoutineSaving(true); setFormError("");
+    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now());
+    const routine: TrainingRoutine = { id, name: routineName.trim(), split: routineSplit, exercises: routineDraftExercises };
+    try {
+      if (user && supabase) {
+        const { error } = await supabase.from("training_routines").insert({ id, user_id: user.id, name: routine.name, split: routine.split, exercises: routine.exercises });
+        if (error) throw new Error(error.message);
+      }
+      setRoutines((current) => [routine, ...current]);
+      setRoutineEditing(false); setRoutineName(""); setRoutineDraftExercises([]);
+      setMessage(user ? "Routine saved to your account" : "Routine saved in this browser");
+    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not save this routine."); }
+    finally { setRoutineSaving(false); }
+  }
+
+  async function deleteRoutine(routine: TrainingRoutine) {
+    try {
+      if (user && supabase) {
+        const { error } = await supabase.from("training_routines").delete().eq("id", routine.id);
+        if (error) throw new Error(error.message);
+      }
+      setRoutines((current) => current.filter((item) => item.id !== routine.id));
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not delete this routine."); }
+  }
+
+  function startRoutine(routine: TrainingRoutine) {
+    openForm("Strength");
+    setTitle(routine.name);
+    setExercises(String(routine.exercises.length));
+    setWorkoutExercises(routine.exercises.map((item) => ({
+      exerciseId: item.exerciseId, name: item.name, target: item.target, equipment: item.equipment,
+      sets: Array.from({ length: item.plannedSets }, () => ({ weight: "", reps: String(item.plannedReps) })),
+    })));
   }
 
   async function searchFoodDatabase(searchTerm = foodQuery) {
@@ -395,6 +452,7 @@ function App() {
     Nutrition: "Nutrition log",
     Progress: "Your progress",
     Exercises: "Exercise library",
+    Routines: "Your workout routines",
   };
 
   return (
@@ -407,7 +465,7 @@ function App() {
         <div className="workspace-label">YOUR TRAINING</div>
         <nav className="nav-list" aria-label="Main navigation">
           {([
-            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3],
+            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Routines", Check], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3],
           ] as const).map(([label, Icon]) => (
             <button key={label} className={section === label ? "nav-item active" : "nav-item"} onClick={() => setSection(label)}>
               <Icon size={18} /><span>{label}</span>
@@ -468,7 +526,24 @@ function App() {
             </article>
           </section>}
 
-          {section === "Exercises" ? (
+          {section === "Routines" ? (
+            <section className="routines-page">
+              <div className="panel-heading routines-heading"><div><p className="eyebrow">BUILD YOUR TRAINING SPLIT</p><h2>Routines</h2><p className="subheading">Save your go-to workouts, then log the sets you complete.</p></div><button className="primary-button" onClick={() => { setRoutineName(""); setRoutineSplit("Custom"); setRoutineDraftExercises([]); setExerciseQuery(""); setExerciseResults([]); setRoutineEditing(true); }}><Plus size={16}/> Create routine</button></div>
+              {routineEditing && <section className="panel routine-builder">
+                <div className="routine-builder-top"><div><p className="eyebrow">NEW ROUTINE</p><h2>Set up your workout</h2></div><button className="icon-button" onClick={() => setRoutineEditing(false)} aria-label="Close routine editor"><X size={17}/></button></div>
+                <div className="form-two-col"><label>Routine name<input value={routineName} onChange={(event) => setRoutineName(event.target.value)} placeholder="e.g. Push A" maxLength={80}/></label><label>Training split<select value={routineSplit} onChange={(event) => { setRoutineSplit(event.target.value); if (!routineName.trim()) setRoutineName(event.target.value === "Custom" ? "" : event.target.value); }}><option>Custom</option><option>Push / Pull / Legs</option><option>Upper / Lower</option><option>Full Body</option><option>Full Body Every Other Day</option><option>Full Body x3</option></select></label></div>
+                <label className="routine-search-label">Find exercises<input value={exerciseQuery} onChange={(event) => setExerciseQuery(event.target.value)} placeholder="Search the exercise library" autoComplete="off"/></label>
+                {exerciseQuery.trim().length >= 2 && <p className="exercise-demo-status">{exerciseLoading ? "Searching exercises…" : exerciseResults.length ? "Add exercises to this routine." : "No matches found. Try another name."}</p>}
+                {!!exerciseResults.length && <div className="routine-search-results">{exerciseResults.slice(0,8).map((item) => { const added = routineDraftExercises.some((exercise) => exercise.exerciseId === item.id); return <div key={item.id} className="routine-search-result"><span className="exercise-result-thumb">{item.thumbnail ? <img src={item.thumbnail} alt="" loading="lazy"/> : <Dumbbell size={17}/>}</span><span className="exercise-result-copy"><strong>{item.name}</strong><small>{[(item.primaryMuscles ?? []).join(", ") || item.target,item.equipment].filter(Boolean).join(" · ")}</small></span><button type="button" className={added ? "routine-add-button added" : "routine-add-button"} disabled={added} onClick={() => setRoutineDraftExercises((current) => [...current,{ exerciseId:item.id,name:item.name,target:(item.primaryMuscles ?? []).join(", ") || item.target || null,equipment:item.equipment ?? null,plannedSets:3,plannedReps:8 }])}>{added ? "Added" : "+ Add"}</button></div>; })}</div>}
+                <div className="routine-exercise-list"><div className="routine-exercise-list-head"><div><p className="eyebrow">WORKOUT PLAN</p><h3>{routineDraftExercises.length} exercise{routineDraftExercises.length === 1 ? "" : "s"}</h3></div><span>{routineDraftExercises.reduce((sum,item) => sum + item.plannedSets,0)} planned sets</span></div>
+                  {routineDraftExercises.map((item,index) => <div className="routine-plan-row" key={item.exerciseId}><div className="routine-order">{String(index+1).padStart(2,"0")}</div><div className="routine-plan-copy"><strong>{item.name}</strong><small>{[item.target,item.equipment].filter(Boolean).join(" · ") || "Exercise"}</small></div><label>Sets<input type="number" min="1" max="12" value={item.plannedSets} onChange={(event) => setRoutineDraftExercises((current) => current.map((x) => x.exerciseId === item.exerciseId ? {...x,plannedSets:Math.max(1,Math.min(12,Number(event.target.value)||1))} : x))}/></label><label>Reps<input type="number" min="1" max="100" value={item.plannedReps} onChange={(event) => setRoutineDraftExercises((current) => current.map((x) => x.exerciseId === item.exerciseId ? {...x,plannedReps:Math.max(1,Math.min(100,Number(event.target.value)||1))} : x))}/></label><button className="text-button" onClick={() => setRoutineDraftExercises((current) => current.filter((x) => x.exerciseId !== item.exerciseId))}>Remove</button></div>)}
+                  {!routineDraftExercises.length && <p className="routine-empty">Search above and add exercises to build your routine.</p>}
+                </div>
+                {formError && <p className="form-error">{formError}</p>}<div className="routine-builder-actions"><button className="secondary-button" onClick={() => setRoutineEditing(false)}>Cancel</button><button className="primary-button" disabled={routineSaving || !routineName.trim() || !routineDraftExercises.length} onClick={() => void saveRoutine()}>{routineSaving ? "Saving…" : "Save routine"}</button></div>
+              </section>}
+              <div className="routine-card-grid">{routines.map((routine) => <article className="panel routine-card" key={routine.id}><div className="routine-card-top"><span className="routine-card-icon"><Dumbbell size={18}/></span><button className="delete-button" aria-label={"Delete " + routine.name} onClick={() => void deleteRoutine(routine)}><Trash2 size={15}/></button></div><p className="eyebrow">{routine.split}</p><h3>{routine.name}</h3><p className="routine-card-meta">{routine.exercises.length} exercises · {routine.exercises.reduce((sum,item) => sum + item.plannedSets,0)} sets</p><div className="routine-card-exercises">{routine.exercises.slice(0,4).map((item) => <span key={item.exerciseId}>{item.name} <small>{item.plannedSets} × {item.plannedReps}</small></span>)}{routine.exercises.length > 4 && <small>+{routine.exercises.length - 4} more</small>}</div><button className="primary-button routine-start-button" onClick={() => startRoutine(routine)}><Dumbbell size={15}/> Start workout</button></article>)}{!routines.length && !routineEditing && <div className="panel routine-empty-state"><span className="routine-card-icon"><Dumbbell size={20}/></span><h3>No routines saved yet</h3><p>Create a Push/Pull/Legs, Upper/Lower, Full Body, or custom workout plan.</p><button className="secondary-button" onClick={() => {setRoutineName("");setRoutineSplit("Custom");setRoutineDraftExercises([]);setExerciseQuery("");setRoutineEditing(true);}}>Create your first routine</button></div>}</div>
+            </section>
+          ) : section === "Exercises" ? (
             <section className="exercise-library">
               <div className="exercise-library-heading"><div><p className="eyebrow">MOVEMENT LIBRARY</p><h1>Find an exercise</h1><p className="subheading">Watch a demonstration and review the movement cues.</p></div></div>
               <div className="exercise-library-layout">
