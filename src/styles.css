@@ -300,3 +300,13 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .app-shell.theme-dark .entry-tag{background:#202923!important;color:#a9b7ae!important}
 .app-shell.theme-dark .profile-button{background:#1a221e!important;color:#e5ece7!important}
 .app-shell.theme-dark .profile-button:hover{background:#202923!important}
+
+.settings-blocked-members{display:grid;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid #e6eae5}
+.settings-blocked-members h3{margin:0;color:#253c34;font:700 14px Manrope,sans-serif}
+.blocked-member-setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #e6eae5}
+.blocked-member-setting>span{display:grid;gap:3px;min-width:0}
+.blocked-member-setting strong{font-size:12px}
+.blocked-member-setting small{overflow-wrap:anywhere;color:#89938e;font-size:10px}
+.app-shell.theme-dark .settings-blocked-members,.app-shell.theme-dark .blocked-member-setting{border-color:#354139}
+.app-shell.theme-dark .settings-blocked-members h3{color:#dce6df}
+.app-shell.theme-dark .blocked-member-setting small{color:#a9b7ae}
