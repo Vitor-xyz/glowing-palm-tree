@@ -44,3 +44,17 @@ Strength entries can search and preview exercise demonstrations from WorkoutX. T
 4. Install the mobile video player dependency from the mobile directory with `npm install`.
 
 WorkoutX free access is limited and watermarked. Review the provider's current plan and media terms before any commercial release. Store exercise IDs, not its temporary video URLs.
+
+
+## Share a web beta
+
+The web app is published from the `main` branch to GitHub Pages by `.github/workflows/deploy-pages.yml`.
+
+Before the first deployment:
+
+1. In GitHub, open **Settings → Secrets and variables → Actions** and add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as repository secrets. Use the same values from your local `.env`; do not commit `.env`.
+2. In **Settings → Pages**, allow GitHub Actions to publish the site. GitHub Pages can publish from a private repository only on plans that include private-repository Pages.
+3. Run all SQL migrations in `supabase/migrations/` in timestamp order. In Supabase Auth URL settings, allow `https://Vitor-xyz.github.io/glowing-palm-tree/` as a redirect URL.
+4. Push to `main` or manually run **Deploy web beta** under the repository’s Actions tab.
+
+The first run publishes the web app at `https://Vitor-xyz.github.io/glowing-palm-tree/`. The Actions run shows whether the build and deploy succeeded. The app can then be opened from desktop or mobile browsers and shared with testers.
