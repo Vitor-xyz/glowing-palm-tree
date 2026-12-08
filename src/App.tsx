@@ -10,6 +10,7 @@ import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
 import { Community } from "./components/Community";
+import { languageOptions, translate, type Language } from "./lib/i18n";
 
 type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines" | "Community";
 const brandIconUrl = import.meta.env.BASE_URL + "glowing-palm-tree-icon.png";
@@ -170,6 +171,8 @@ function App() {
   const { entries, user, authReady, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [theme, setTheme] = useState<"bright" | "dark">(() => { try { return localStorage.getItem("glowingPalmTree.theme") === "dark" ? "dark" : "bright"; } catch { return "bright"; } });
+  const [language, setLanguage] = useState<Language>(() => { try { const saved = localStorage.getItem("glowingPalmTree.language"); return languageOptions.some((option) => option.value === saved) ? saved as Language : "en"; } catch { return "en"; } });
+  const t = (phrase: string) => translate(language, phrase);
   const [nutritionGoals, setNutritionGoals] = useState<NutritionGoals>(loadLocalNutritionGoals);
   const [nutritionGoalDraft, setNutritionGoalDraft] = useState({ calories: "", protein: "", carbs: "", fat: "" });
   const [nutritionGoalsEditing, setNutritionGoalsEditing] = useState(false);
@@ -262,6 +265,7 @@ function App() {
   const displayedName = profileUsername.trim() || user?.email?.split("@")[0] || "Athlete";
 
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
+  useEffect(() => { try { localStorage.setItem("glowingPalmTree.language", language); } catch { /* local storage unavailable */ } }, [language]);
 
   useEffect(() => {
     const saved = user?.user_metadata?.nutrition_goals;
@@ -629,19 +633,19 @@ function App() {
           <span className="brand-mark"><img src={brandIconUrl} alt="" /></span>
           <span>Glowing Palm Tree</span>
         </a>
-        <div className="workspace-label">YOUR TRAINING</div>
+        <div className="workspace-label">{t("YOUR TRAINING")}</div>
         <nav className="nav-list" aria-label="Main navigation">
           {([
             ["Today", LayoutDashboard], ["Training", Dumbbell], ["Routines", Check], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3], ["Community", Users],
           ] as const).map(([label, Icon]) => (
             <button key={label} className={section === label ? "nav-item active" : "nav-item"} onClick={() => setSection(label)}>
-              <Icon size={18} /><span>{label}</span>
+              <Icon size={18} /><span>{t(label)}</span>
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={() => setShowAccount(true)}><Settings size={18} /><span>Account & sync</span></button>
-          <button className="nav-item"><CircleHelp size={18} /><span>Help & support</span></button>
+          <button className="nav-item" onClick={() => setShowAccount(true)}><Settings size={18} /><span>{t("Account & sync")}</span></button>
+          <button className="nav-item"><CircleHelp size={18} /><span>{t("Help & support")}</span></button>
           <button className="profile-card profile-button" onClick={() => setShowAccount(true)}>
             <div className="avatar">{profileAvatarUrl ? <img src={profileAvatarUrl} alt={displayedName + " profile"} /> : user ? displayedName.slice(0, 1).toUpperCase() : "JD"}</div>
             <div className="profile-copy"><strong>{user ? displayedName : "Local profile"}</strong><span>{user ? "Synced account" : "Saved on this browser"}</span></div>
@@ -661,16 +665,16 @@ function App() {
               <input aria-label="Choose date" type="date" value={selectedDate} onChange={(event) => event.target.value && setSelectedDate(event.target.value)} />
               <button className="date-step" onClick={() => moveDate(1)} aria-label="Next day"><ChevronRight size={15} /></button>
             </div>
-            <button className="account-button" onClick={() => setShowAccount(true)}>{user ? "Synced" : "Set up sync"}</button>
+            <button className="account-button" onClick={() => setShowAccount(true)}>{user ? t("Synced") : t("Set up sync")}</button>
           </div>
         </header>
 
-        <div className="content">
+        <div className="content page-transition" key={section + "-" + language}>
           <section className="welcome-row">
             <div>
               <p className="eyebrow">{prettyDate(selectedDate).toUpperCase()}</p>
-              <h1>{sectionTitle[section]}</h1>
-              {section === "Today" && <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>}
+              <h1>{t(sectionTitle[section])}</h1>
+              {section === "Today" && <p className="subheading">{t("Keep your workouts and nutrition together in one daily log.")}</p>}
             </div>
             {section !== "Community" && <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>}
           </section>
@@ -693,7 +697,7 @@ function App() {
             </article>
           </section>}
 
-          {section === "Community" ? <Community user={user} username={displayedName} onSignIn={() => setShowAccount(true)} /> : section === "Routines" ? (
+          {section === "Community" ? <Community user={user} username={displayedName} onSignIn={() => setShowAccount(true)} translate={t} /> : section === "Routines" ? (
             <section className="routines-page">
               <div className="panel-heading routines-heading"><div><p className="eyebrow">BUILD YOUR TRAINING SPLIT</p><h2>Routines</h2><p className="subheading">Save your go-to workouts, then log the sets you complete.</p></div><button className="primary-button" onClick={() => { setRoutineName(""); setRoutineSplit("Custom"); setRoutineDraftExercises([]); setExerciseQuery(""); setExerciseResults([]); setActiveExerciseDemo(null); setRoutineEditing(true); }}><Plus size={16}/> Create routine</button></div>
               {routineEditing && <section className="panel routine-builder">
@@ -879,8 +883,9 @@ function App() {
 
       {showAccount && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAccount(false); }}>
         <section className="entry-modal account-modal">
-          <div className="modal-head"><div><p className="eyebrow">PHONE + PC</p><h2>Account & sync</h2></div><button type="button" className="icon-button" onClick={() => setShowAccount(false)} aria-label="Close"><X size={18} /></button></div>
-          <section className="appearance-setting"><div><strong>Appearance</strong><span>Choose your display mode.</span></div><div className="theme-options"><button type="button" className={theme === "bright" ? "selected" : ""} onClick={() => setTheme("bright")}>Bright</button><button type="button" className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}>Dark</button></div></section>
+          <div className="modal-head"><div><p className="eyebrow">{t("PHONE + PC")}</p><h2>{t("Account & sync")}</h2></div><button type="button" className="icon-button" onClick={() => setShowAccount(false)} aria-label="Close"><X size={18} /></button></div>
+          <section className="appearance-setting"><div><strong>{t("Appearance")}</strong><span>{t("Choose your display mode.")}</span></div><div className="theme-options"><button type="button" className={theme === "bright" ? "selected" : ""} onClick={() => setTheme("bright")}>{t("Bright")}</button><button type="button" className={theme === "dark" ? "selected" : ""} onClick={() => setTheme("dark")}>{t("Dark")}</button></div></section>
+          <section className="appearance-setting language-setting"><div><strong>{t("Language")}</strong><span>{t("Choose your language.")}</span></div><select aria-label={t("Language")} value={language} onChange={(event) => setLanguage(event.target.value as Language)}>{languageOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></section>
           {!isSupabaseConfigured ? <div className="setup-notice">
             <strong>Local mode is active</strong>
             <p>Your entries are saved in this browser. Add your Supabase project URL and publishable key to a local <code>.env</code> file to turn on accounts and phone/PC sync.</p>
