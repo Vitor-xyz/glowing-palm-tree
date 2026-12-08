@@ -53,13 +53,14 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
     if (!user || !supabase) { setPosts([]); setIsModerator(false); return; }
     let active = true;
     const client = supabase;
+    const signedInUser = user;
     async function load() {
       const [postResult, moderatorResult, blockResult] = await Promise.all([
         client.from("community_posts")
           .select("id,user_id,username,post_type,body,created_at,community_reactions(user_id),community_comments(id)")
           .eq("status", "published").order("created_at", { ascending: false }).limit(50),
-        client.from("community_moderators").select("user_id").eq("user_id", user.id).maybeSingle(),
-        client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", user.id),
+        client.from("community_moderators").select("user_id").eq("user_id", signedInUser.id).maybeSingle(),
+        client.from("community_blocks").select("blocked_id,created_at").eq("blocker_id", signedInUser.id),
       ]);
       if (!active) return;
       if (postResult.error) { setMessage("Community is not ready yet. Apply the community database migration in Supabase."); return; }
@@ -74,7 +75,7 @@ export function Community({ user, username, onSignIn }: { user: User | null; use
           id: String(row.id), user_id: String(row.user_id), username: String(row.username),
           post_type: row.post_type as Post["post_type"], body: String(row.body), created_at: String(row.created_at),
           reactionCount: reactions.length, commentCount: replies.length,
-          reacted: reactions.some((reaction) => reaction.user_id === user.id),
+          reacted: reactions.some((reaction) => reaction.user_id === signedInUser.id),
         };
       }));
       if (moderator) {
