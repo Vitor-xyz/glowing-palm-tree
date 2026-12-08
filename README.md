@@ -32,3 +32,15 @@ The web and phone clients keep local records separate from account records. When
 The USDA API key stays in Supabase’s function secrets and is never placed in either app’s `.env` file. Food search requires the app’s Supabase connection and the deployed function; manual meal entry remains available without it. USDA food composition data is sourced from [USDA FoodData Central](https://fdc.nal.usda.gov/).
 
 See [PRODUCT_BRIEF.md](PRODUCT_BRIEF.md) for product direction.
+
+
+## Exercise demonstrations
+
+Strength entries can search and preview exercise demonstrations from WorkoutX. The WorkoutX API key is kept in Supabase and is never placed in the app bundle.
+
+1. Create a WorkoutX developer account and copy an API key from its developer portal.
+2. From the repository root, set the key as a Supabase secret: `npx supabase secrets set WORKOUTX_API_KEY=your_key`.
+3. Deploy the proxy: `npx supabase functions deploy exercise-search`.
+4. Install the mobile video player dependency from the mobile directory with `npm install`.
+
+WorkoutX free access is limited and watermarked. Review the provider's current plan and media terms before any commercial release. Store exercise IDs, not its temporary video URLs.
