@@ -10,7 +10,7 @@ import type { Entry, EntryKind, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
 
-type Section = "Today" | "Training" | "Nutrition" | "Progress";
+type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises";
 const kinds: EntryKind[] = ["Strength", "Run", "Ride", "Walk", "Meal"];
 const kindEmoji: Record<EntryKind, string> = {
   Run: "🏃", Ride: "🚴", Walk: "🚶", Strength: "🏋️", Meal: "🥗",
@@ -61,6 +61,9 @@ export default function App() {
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
   const [workoutExercises, setWorkoutExercises] = useState<ExerciseSearchResult[]>([]);
+  const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
+  const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
+  const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
   const exerciseSearchRequest = useRef(0);
   const [foodQuery, setFoodQuery] = useState("");
   const [foodResults, setFoodResults] = useState<FoodSearchResult[]>([]);
@@ -70,12 +73,13 @@ export default function App() {
   const foodSearchRequest = useRef(0);
 
   useEffect(() => {
-    if (!showForm || kind !== "Strength" || activeExerciseDemo) return;
+    const libraryOpen = section === "Exercises" && !showForm;
+    if ((!libraryOpen && (!showForm || kind !== "Strength")) || activeExerciseDemo) return;
     const query = exerciseQuery.trim();
     if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
     const timer = setTimeout(() => { void searchExerciseLibrary(query); }, 350);
     return () => { clearTimeout(timer); exerciseSearchRequest.current += 1; };
-  }, [exerciseQuery, showForm, kind, activeExerciseDemo]);
+  }, [exerciseQuery, showForm, kind, activeExerciseDemo, section]);
 
   useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
@@ -331,13 +335,29 @@ export default function App() {
             <Pressable style={styles.addButton} onPress={() => openForm()}><Text style={styles.addButtonText}>＋ Log</Text></Pressable>
           </View>
 
-          {section !== "Progress" && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statsRow}>
+          {section !== "Progress" && section !== "Exercises" && <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.statsRow}>
             <Stat label="TRAINING" value={minutesLabel(totals.minutes)} sub={workouts.length + " workouts"} color="#e1f1e5" />
             <Stat label="ENERGY IN" value={totals.calories.toLocaleString() + " kcal"} sub={meals.length + " meals"} color="#fff0e3" />
             <Stat label="PROTEIN" value={totals.protein + " g"} sub={totals.carbs + " g carbs · " + totals.fat + " g fat"} color="#eeeafb" />
           </ScrollView>}
 
-          {section === "Progress" ? (
+          {section === "Exercises" ? (
+            <View style={styles.exerciseLibrary}>
+              <Text style={styles.kicker}>MOVEMENT LIBRARY</Text><Text style={styles.cardTitle}>Find an exercise</Text><Text style={styles.helper}>Watch a demonstration and review the movement cues.</Text>
+              <View style={styles.exerciseLibraryPanel}>
+                <View style={styles.foodSearchRow}><TextInput style={[styles.input, styles.foodSearchInput]} value={exerciseQuery} onChangeText={(value) => { setExerciseQuery(value); setActiveExerciseDemo(null); }} placeholder="Search exercises" placeholderTextColor="#a1aaa4" autoCapitalize="none" /></View>
+                {!!exerciseResults.length && <><Text style={styles.fieldLabel}>EQUIPMENT FILTER</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{["All equipment",...Array.from(new Set(exerciseResults.map(item=>item.equipment).filter((value): value is string=>Boolean(value))))].map(value=><Pressable key={value} onPress={()=>setExerciseEquipmentFilter(value)} style={[styles.exerciseFilterChip,exerciseEquipmentFilter===value&&styles.exerciseFilterChipActive]}><Text style={styles.exerciseFilterText}>{value}</Text></Pressable>)}</ScrollView><Text style={styles.fieldLabel}>MUSCLE FILTER</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{["All muscles",...Array.from(new Set(exerciseResults.map(item=>item.target).filter((value): value is string=>Boolean(value))))].map(value=><Pressable key={value} onPress={()=>setExerciseMuscleFilter(value)} style={[styles.exerciseFilterChip,exerciseMuscleFilter===value&&styles.exerciseFilterChipActive]}><Text style={styles.exerciseFilterText}>{value}</Text></Pressable>)}</ScrollView></>}
+                {exerciseQuery.trim().length >= 2 && <Text style={styles.foodResultMeta}>{exerciseLoading ? "Searching exercises…" : exerciseResults.length ? "Tap an exercise to view its demo." : "No matches found. Try another name."}</Text>}
+                {exerciseResults.filter(item=>(exerciseEquipmentFilter==="All equipment"||item.equipment===exerciseEquipmentFilter)&&(exerciseMuscleFilter==="All muscles"||item.target===exerciseMuscleFilter)).map(item=><Pressable key={item.id} style={styles.foodResult} onPress={()=>void showExerciseDemo(item)}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><Text style={styles.link}>View</Text></Pressable>)}
+              </View>
+              {activeExerciseDemo && <View style={styles.exerciseLibraryDetail}><Text style={styles.kicker}>EXERCISE DETAILS</Text><Text style={styles.exerciseLibraryTitle}>{activeExerciseDemo.name}</Text><Text style={styles.foodResultMeta}>{[activeExerciseDemo.equipment,activeExerciseDemo.target,activeExerciseDemo.difficulty].filter(Boolean).join(" · ")}</Text>
+                {activeExerciseDemo.media.mp4 ? <ExerciseDemoVideo key={activeExerciseDemo.id} uri={activeExerciseDemo.media.mp4}/> : <Text style={styles.foodResultMeta}>A video is not available for this exercise.</Text>}
+                <View style={styles.exerciseDetailTabs}>{(["Statistics","History","How to"] as const).map(tab=><Pressable key={tab} onPress={()=>setExerciseDetailTab(tab)} style={[styles.exerciseDetailTab,exerciseDetailTab===tab&&styles.exerciseDetailTabActive]}><Text style={[styles.exerciseFilterText,exerciseDetailTab===tab&&styles.exerciseDetailTabTextActive]}>{tab}</Text></Pressable>)}</View>
+                {exerciseDetailTab==="How to" ? <View style={styles.exerciseInstructions}>{activeExerciseDemo.instructions.length ? activeExerciseDemo.instructions.map((step,index)=><Text key={index} style={styles.foodResultMeta}>{index+1}. {step}</Text>) : <Text style={styles.foodResultMeta}>No instructions are available yet.</Text>}{activeExerciseDemo.tips.length>0&&<Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}</View> : <View style={styles.exerciseInstructions}><Text style={styles.foodResultTitle}>{exerciseDetailTab==="History"?"No exercise history yet":"Statistics will appear here"}</Text><Text style={styles.foodResultMeta}>Log exercise sets with weight and reps to build your personal {exerciseDetailTab.toLowerCase()}.</Text></View>}
+              </View>}
+              {!activeExerciseDemo && !exerciseQuery && <Text style={styles.emptyText}>Search the library to browse exercise demonstrations.</Text>}
+            </View>
+          ) : section === "Progress" ? (
             <View style={styles.card}>
               <Text style={styles.kicker}>LAST 7 DAYS</Text>
               <Text style={styles.cardTitle}>Training time</Text>
@@ -395,8 +415,8 @@ export default function App() {
         </ScrollView>
 
         <View style={styles.tabBar}>
-          {(["Today", "Training", "Nutrition", "Progress"] as Section[]).map((tab) => <Pressable key={tab} style={styles.tab} onPress={() => setSection(tab)}>
-            <Text style={[styles.tabIcon, section === tab && styles.tabActive]}>{tab === "Today" ? "◫" : tab === "Training" ? "⌁" : tab === "Nutrition" ? "◉" : "▥"}</Text>
+          {(["Today", "Training", "Exercises", "Nutrition", "Progress"] as Section[]).map((tab) => <Pressable key={tab} style={styles.tab} onPress={() => setSection(tab)}>
+            <Text style={[styles.tabIcon, section === tab && styles.tabActive]}>{tab === "Today" ? "◫" : tab === "Training" ? "⌁" : tab === "Exercises" ? "🏋" : tab === "Nutrition" ? "◉" : "▥"}</Text>
             <Text style={[styles.tabText, section === tab && styles.tabActive]}>{tab}</Text>
           </Pressable>)}
         </View>
@@ -548,6 +568,12 @@ const styles = StyleSheet.create({
   emptyText: { color: "#8a958e", fontSize: 10, lineHeight: 15, textAlign: "center" },
   foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
   foodPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10 },
+  exerciseLibrary: { gap: 8, padding: 14, backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#edeee9" },
+  exerciseLibraryPanel: { marginTop: 9, padding: 10, backgroundColor: "#f7f9f6", borderRadius: 10, gap: 6 },
+  exerciseLibraryDetail: { marginTop: 12, padding: 13, backgroundColor: "#fff", borderRadius: 12, borderWidth: 1, borderColor: "#edeee9", gap: 8 },
+  exerciseLibraryTitle: { fontSize: 18, fontWeight: "800", color: "#253c34" },
+  exerciseFilterScroll: { gap: 6, paddingBottom: 5 }, exerciseFilterChip: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 14, backgroundColor: "#edf0eb" }, exerciseFilterChipActive: { backgroundColor: "#dcefe1" }, exerciseFilterText: { fontSize: 9, color: "#68756e" },
+  exerciseDetailTabs: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: "#e7ebe5", gap: 5 }, exerciseDetailTab: { paddingVertical: 8, paddingHorizontal: 9, borderBottomWidth: 2, borderBottomColor: "transparent" }, exerciseDetailTabActive: { borderBottomColor: "#287451" }, exerciseDetailTabTextActive: { color: "#287451", fontWeight: "700" }, exerciseInstructions: { gap: 8, paddingVertical: 8 },
   exerciseDemoPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10, gap: 7 },
   exerciseDemoDetail: { marginTop: 6, paddingTop: 9, borderTopWidth: 1, borderTopColor: "#e7ebe5", gap: 7 },
   exerciseVideo: { width: "100%", height: 220, backgroundColor: "#17241f", borderRadius: 8 },
