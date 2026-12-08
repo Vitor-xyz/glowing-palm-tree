@@ -17,11 +17,13 @@ type Post = {
 type Comment = { id: string; user_id: string; username: string; body: string; created_at: string };
 type Report = {
   id: string;
-  post_id: string;
+  post_id: string | null;
+  comment_id: string | null;
   reporter_id: string;
   reason: string;
   created_at: string;
   community_posts: { user_id: string; username: string; body: string; status: string } | null;
+  community_comments: { id: string; post_id: string; user_id: string; username: string; body: string; created_at: string } | null;
 };
 type Block = { blocked_id: string; created_at: string };
 type Suspension = { user_id: string; reason: string; expires_at: string | null };
@@ -51,6 +53,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [reportDraft, setReportDraft] = useState("");
   const [reportingPost, setReportingPost] = useState<string | null>(null);
+  const [reportingComment, setReportingComment] = useState<string | null>(null);
   const [openComments, setOpenComments] = useState<string | null>(null);
   const [body, setBody] = useState("");
   const [postType, setPostType] = useState<Post["post_type"]>("general");
@@ -106,7 +109,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       void loadMemberAvatars(rows.map((row) => String(row.user_id)));
       if (moderator) {
         const [reportResult, suspensionResult, banResult] = await Promise.all([
-          client.from("community_reports").select("id,post_id,reporter_id,reason,created_at,community_posts(user_id,username,body,status)").eq("status", "open").order("created_at", { ascending: false }),
+          client.from("community_reports").select("id,post_id,comment_id,reporter_id,reason,created_at,community_posts(user_id,username,body,status),community_comments(id,post_id,user_id,username,body,created_at)").eq("status", "open").order("created_at", { ascending: false }),
           client.from("community_suspensions").select("user_id,reason,expires_at").order("created_at", { ascending: false }),
           client.from("community_bans").select("user_id,moderator_id,reason,created_at").order("created_at", { ascending: false }),
         ]);
@@ -220,7 +223,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     if (!user || !supabase || reportDraft.trim().length < 3) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from("community_reports").insert({ post_id: postId, reporter_id: user.id, reason: reportDraft.trim() });
+      const { error } = await supabase.from("community_reports").insert({ post_id: postId, comment_id: null, reporter_id: user.id, reason: reportDraft.trim() });
       if (error) throw new Error(error.message);
       setReportingPost(null); setReportDraft(""); setMessage(t("Report sent to the moderators."));
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not submit report."); }
