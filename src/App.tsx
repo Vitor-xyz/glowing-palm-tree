@@ -573,7 +573,7 @@ function App() {
             <div>
               <p className="eyebrow">{prettyDate(selectedDate).toUpperCase()}</p>
               <h1>{sectionTitle[section]}</h1>
-              <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>
+              {section === "Today" && <p className="subheading">Keep your workouts and nutrition together in one daily log.</p>}
             </div>
             {section !== "Community" && <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>}
           </section>
