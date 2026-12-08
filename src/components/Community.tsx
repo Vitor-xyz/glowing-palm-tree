@@ -25,6 +25,7 @@ type Report = {
 };
 type Block = { blocked_id: string; created_at: string };
 type Suspension = { user_id: string; reason: string; expires_at: string | null };
+type CommunityBan = { user_id: string; moderator_id: string; reason: string; created_at: string };
 
 function postTypeLabel(type: Post["post_type"]) {
   return type === "training" ? "Training progress" : type === "nutrition" ? "Nutrition progress" : "General";
@@ -39,6 +40,11 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   const [reports, setReports] = useState<Report[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [suspensions, setSuspensions] = useState<Suspension[]>([]);
+  const [bannedMembers, setBannedMembers] = useState<CommunityBan[]>([]);
+  const [isBanned, setIsBanned] = useState(false);
+  const [banReason, setBanReason] = useState("");
+  const [communityAccessReady, setCommunityAccessReady] = useState(false);
+  const [banControlsReady, setBanControlsReady] = useState(false);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [avatarUrls, setAvatarUrls] = useState<Record<string, string>>({});
   const avatarRequests = useRef(new Set<string>());
