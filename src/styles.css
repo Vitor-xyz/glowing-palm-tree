@@ -294,3 +294,9 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .stats-grid>* ,.dashboard-grid>*{min-width:0}
 @media(max-width:1050px) and (min-width:701px){.main-panel{width:calc(100% - 210px);max-width:calc(100% - 210px)}}
 @media(max-width:700px){.main-panel{width:100%;max-width:100%;overflow-x:visible}}
+
+.app-shell.theme-dark .account-button{background:#25392c!important;border-color:#354139!important;color:#91d5a8!important}
+.app-shell.theme-dark :is(.add-inline,.nutrition-add){background:#17211a!important;border-color:#354139!important;color:#91d5a8!important}
+.app-shell.theme-dark .entry-tag{background:#202923!important;color:#a9b7ae!important}
+.app-shell.theme-dark .profile-button{background:#1a221e!important;color:#e5ece7!important}
+.app-shell.theme-dark .profile-button:hover{background:#202923!important}
