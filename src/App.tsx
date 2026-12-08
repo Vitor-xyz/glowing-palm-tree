@@ -10,7 +10,7 @@ import type { Entry, EntryKind } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
 
-type Section = "Today" | "Training" | "Nutrition" | "Progress";
+type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises";
 const iconFor: Record<EntryKind, typeof Activity> = {
   Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
 };
@@ -66,6 +66,9 @@ function App() {
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
   const [workoutExercises, setWorkoutExercises] = useState<ExerciseSearchResult[]>([]);
+  const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
+  const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
+  const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
   const exerciseSearchRequest = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -77,12 +80,13 @@ function App() {
   const foodSearchRequest = useRef(0);
 
   useEffect(() => {
-    if (!showForm || kind !== "Strength" || activeExerciseDemo) return;
+    const libraryOpen = section === "Exercises" && !showForm;
+    if ((!libraryOpen && (!showForm || kind !== "Strength")) || activeExerciseDemo) return;
     const query = exerciseQuery.trim();
     if (query.length < 2) { setExerciseResults([]); setExerciseLoading(false); return; }
     const timer = window.setTimeout(() => { void searchExerciseLibrary(query); }, 350);
     return () => { window.clearTimeout(timer); exerciseSearchRequest.current += 1; };
-  }, [exerciseQuery, showForm, kind, activeExerciseDemo]);
+  }, [exerciseQuery, showForm, kind, activeExerciseDemo, section]);
 
   useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
@@ -332,6 +336,7 @@ function App() {
     Training: "Training history",
     Nutrition: "Nutrition log",
     Progress: "Your progress",
+    Exercises: "Exercise library",
   };
 
   return (
@@ -344,7 +349,7 @@ function App() {
         <div className="workspace-label">YOUR TRAINING</div>
         <nav className="nav-list" aria-label="Main navigation">
           {([
-            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3],
+            ["Today", LayoutDashboard], ["Training", Dumbbell], ["Exercises", Dumbbell], ["Nutrition", Utensils], ["Progress", BarChart3],
           ] as const).map(([label, Icon]) => (
             <button key={label} className={section === label ? "nav-item active" : "nav-item"} onClick={() => setSection(label)}>
               <Icon size={18} /><span>{label}</span>
@@ -387,7 +392,7 @@ function App() {
             <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>
           </section>
 
-          {section !== "Progress" && <section className="stats-grid" aria-label="Selected day's summary">
+          {section !== "Progress" && section !== "Exercises" && <section className="stats-grid" aria-label="Selected day's summary">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon mint"><Activity size={18} /></span><span className="stat-label">TRAINING TIME</span></div>
               <div className="stat-number">{minutesLabel(totalMinutes)}</div>
@@ -405,7 +410,31 @@ function App() {
             </article>
           </section>}
 
-          {section === "Progress" ? (
+          {section === "Exercises" ? (
+            <section className="exercise-library">
+              <div className="exercise-library-heading"><div><p className="eyebrow">MOVEMENT LIBRARY</p><h1>Find an exercise</h1><p className="subheading">Watch a demonstration and review the movement cues.</p></div></div>
+              <div className="exercise-library-layout">
+                <section className="panel exercise-focus">
+                  {activeExerciseDemo ? <>
+                    <p className="eyebrow">EXERCISE DETAILS</p><h2>{activeExerciseDemo.name}</h2>
+                    <p className="exercise-meta">{[activeExerciseDemo.equipment, activeExerciseDemo.target, activeExerciseDemo.difficulty].filter(Boolean).join(" · ") || "Exercise"}</p>
+                    <div className="exercise-muscle-tags">{activeExerciseDemo.primaryMuscles.map((muscle) => <span key={muscle}>{muscle}</span>)}</div>
+                    {activeExerciseDemo.media.mp4 ? <video className="exercise-library-video" key={activeExerciseDemo.id} src={activeExerciseDemo.media.mp4} poster={activeExerciseDemo.media.poster ?? undefined} controls loop muted playsInline /> : <div className="exercise-video-empty">No video is available for this exercise.</div>}
+                    <div className="exercise-detail-tabs">{(["Statistics", "History", "How to"] as const).map((tab) => <button key={tab} className={exerciseDetailTab === tab ? "selected" : ""} onClick={() => setExerciseDetailTab(tab)}>{tab}</button>)}</div>
+                    {exerciseDetailTab === "How to" ? <div className="exercise-instructions">{activeExerciseDemo.instructions.length ? <ol>{activeExerciseDemo.instructions.map((step,index)=><li key={index}>{step}</li>)}</ol> : <p>No instructions are available yet.</p>}{activeExerciseDemo.tips.length > 0 && <p className="exercise-demo-tip">{activeExerciseDemo.tips.join(" ")}</p>}</div> : <div className="exercise-empty-history"><strong>{exerciseDetailTab === "History" ? "No exercise history yet" : "Statistics will appear here"}</strong><span>Log exercise sets with weight and reps to build your personal {exerciseDetailTab.toLowerCase()}.</span></div>}
+                  </> : <div className="exercise-focus-empty"><Dumbbell size={28}/><h2>Select an exercise</h2><p>Choose an exercise from the library to see its demonstration and guidance.</p></div>}
+                </section>
+                <aside className="panel exercise-library-panel">
+                  <div className="panel-heading"><div><p className="eyebrow">LIBRARY</p><h2>Exercises</h2></div><span className="exercise-count">{exerciseResults.length}</span></div>
+                  <label className="exercise-library-search"><Search size={16}/><input value={exerciseQuery} onChange={(event) => { setExerciseQuery(event.target.value); setActiveExerciseDemo(null); }} placeholder="Search exercises" autoComplete="off" /></label>
+                  <div className="exercise-filter-row"><select aria-label="Filter by equipment" value={exerciseEquipmentFilter} onChange={(event) => setExerciseEquipmentFilter(event.target.value)}><option>All equipment</option>{Array.from(new Set(exerciseResults.map((item) => item.equipment).filter((value): value is string => Boolean(value)))).sort().map((value) => <option key={value}>{value}</option>)}</select><select aria-label="Filter by muscle" value={exerciseMuscleFilter} onChange={(event) => setExerciseMuscleFilter(event.target.value)}><option>All muscles</option>{Array.from(new Set(exerciseResults.map((item) => item.target).filter((value): value is string => Boolean(value)))).sort().map((value) => <option key={value}>{value}</option>)}</select></div>
+                  {exerciseQuery.trim().length >= 2 && <p className="exercise-demo-status" aria-live="polite">{exerciseLoading ? "Searching exercises…" : exerciseResults.length ? "Select an exercise to view its demo." : "No matches found. Try another name."}</p>}
+                  <div className="exercise-library-results">{exerciseResults.filter((item) => (exerciseEquipmentFilter === "All equipment" || item.equipment === exerciseEquipmentFilter) && (exerciseMuscleFilter === "All muscles" || item.target === exerciseMuscleFilter)).map((item) => <button key={item.id} className={activeExerciseDemo?.id === item.id ? "selected" : ""} onClick={() => void showExerciseDemo(item)}><span className="exercise-result-thumb"><Dumbbell size={17}/></span><span className="exercise-result-copy"><strong>{item.name}</strong><small>{[item.target,item.equipment].filter(Boolean).join(" · ")}</small></span><ChevronRight size={15}/></button>)}</div>
+                  {exerciseLoading && <p className="exercise-demo-status">Loading demonstration…</p>}{!exerciseQuery.trim() && <p className="exercise-library-hint">Search by exercise name to browse demonstrations.</p>}
+                </aside>
+              </div>
+            </section>
+          ) : section === "Progress" ? (
             <section className="panel progress-panel">
               <div className="panel-heading"><div><p className="eyebrow">LAST 7 DAYS</p><h2>Training time</h2></div></div>
               <div className="chart" role="img" aria-label="Training minutes by day for the seven days before the selected date">
