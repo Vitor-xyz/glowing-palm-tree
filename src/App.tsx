@@ -11,6 +11,7 @@ import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodD
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
 
 type Section = "Today" | "Training" | "Nutrition" | "Progress" | "Exercises" | "Routines";
+const brandIconUrl = import.meta.env.BASE_URL + "glowing-palm-tree-icon.png";
 const iconFor: Record<EntryKind, typeof Activity> = {
   Run: Footprints, Ride: Bike, Walk: Activity, Strength: Dumbbell, Meal: Utensils,
 };
@@ -467,7 +468,7 @@ function App() {
     <div className={theme === "dark" ? "app-shell theme-dark" : "app-shell"}>
       <aside className="sidebar">
         <a className="brand" href="#" onClick={(event) => { event.preventDefault(); setSection("Today"); }}>
-          <span className="brand-mark"><img src="/glowing-palm-tree-icon.png" alt="" /></span>
+          <span className="brand-mark"><img src={brandIconUrl} alt="" /></span>
           <span>Glowing Palm Tree</span>
         </a>
         <div className="workspace-label">YOUR TRAINING</div>
