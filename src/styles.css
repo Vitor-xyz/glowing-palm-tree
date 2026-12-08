@@ -281,7 +281,7 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 
 .language-setting select{height:36px;min-width:132px;padding:0 10px;border:1px solid #dfe8df;border-radius:8px;background:#fff;color:#34443e;font-size:11px;font-weight:600}
 .community-avatar{overflow:hidden;flex:none}.community-avatar img{display:block;width:100%;height:100%;object-fit:cover}.community-avatar-small{width:28px;height:28px;font-size:10px}.community-comment-heading{display:flex;align-items:center;gap:8px}.community-comment-heading .community-icon-action{margin-left:auto}
-@keyframes glowing-app-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes glowing-app-enter{from{opacity:0}to{opacity:1}}
 @keyframes glowing-page-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 .app-shell{animation:glowing-app-enter .38s ease-out both;transition:background-color .22s ease,color .22s ease}
 .page-transition{animation:glowing-page-enter .26s cubic-bezier(.2,.7,.25,1) both}
