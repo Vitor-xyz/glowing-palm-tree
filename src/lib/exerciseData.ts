@@ -8,6 +8,9 @@ export type ExerciseSearchResult = {
   target?: string | null;
   equipment?: string | null;
   difficulty?: string | null;
+  thumbnail?: string | null;
+  primaryMuscles?: string[];
+  secondaryMuscles?: string[];
 };
 
 export type ExerciseDemo = ExerciseSearchResult & {
