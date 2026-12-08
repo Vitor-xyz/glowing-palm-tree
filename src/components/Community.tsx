@@ -242,6 +242,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   async function blockMember(blockedId: string, blockedName: string) {
     if (!user || !supabase || !window.confirm(t("Block this member? Their posts will be hidden from your feed."))) return;
     const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId, username: blockedName });
+    if (error?.code === "23505") { setMessage(t("This member is already blocked. Manage blocked members in Account & sync settings.")); return; }
     if (error) { setMessage(error.message); return; }
     setMessage(t("Member blocked. You can manage blocked members in Account & sync settings.")); await refresh();
   }
