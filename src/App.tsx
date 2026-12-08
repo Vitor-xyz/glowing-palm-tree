@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Activity, BarChart3, Bike, Check, ChevronDown, ChevronRight,
   CircleHelp, Dumbbell, Footprints, Flame, LayoutDashboard, Plus,
@@ -78,6 +78,94 @@ function prettyDate(date: string) {
   });
 }
 
+type ProfilePhotoEditorProps = { file: File; onCancel: () => void; onApply: (file: File) => void };
+
+function ProfilePhotoEditor({ file, onCancel, onApply }: ProfilePhotoEditorProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const dragRef = useRef<{ pointerX: number; pointerY: number; panX: number; panY: number } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [rotation, setRotation] = useState(0);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => { imageRef.current = image; setReady(true); };
+    image.onerror = () => setError("This image could not be opened. Try another photo.");
+    image.src = url;
+    return () => { URL.revokeObjectURL(url); imageRef.current = null; };
+  }, [file]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const image = imageRef.current;
+    if (!canvas || !image || !ready) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    const size = canvas.width;
+    const radians = rotation * Math.PI / 180;
+    const cos = Math.abs(Math.cos(radians));
+    const sin = Math.abs(Math.sin(radians));
+    const rotatedWidth = image.width * cos + image.height * sin;
+    const rotatedHeight = image.width * sin + image.height * cos;
+    const scale = Math.max(size / rotatedWidth, size / rotatedHeight) * zoom;
+    context.clearRect(0, 0, size, size);
+    context.save();
+    context.translate(size / 2 + pan.x, size / 2 + pan.y);
+    context.rotate(radians);
+    context.scale(scale, scale);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, -image.width / 2, -image.height / 2);
+    context.restore();
+  }, [ready, zoom, rotation, pan]);
+
+  function movePhoto(event: ReactPointerEvent<HTMLCanvasElement>) {
+    if (!dragRef.current) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const factor = event.currentTarget.width / rect.width;
+    setPan({
+      x: dragRef.current.panX + (event.clientX - dragRef.current.pointerX) * factor,
+      y: dragRef.current.panY + (event.clientY - dragRef.current.pointerY) * factor,
+    });
+  }
+
+  function applyCrop() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.toBlob((blob) => {
+      if (!blob) { setError("Could not prepare this photo. Try another image."); return; }
+      onApply(new File([blob], "profile-picture.jpg", { type: "image/jpeg" }));
+    }, "image/jpeg", 0.9);
+  }
+
+  return <div className="photo-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+    <section className="photo-editor" role="dialog" aria-modal="true" aria-labelledby="photo-editor-title">
+      <div className="modal-head"><div><p className="eyebrow">PROFILE PHOTO</p><h2 id="photo-editor-title">Crop your picture</h2></div><button type="button" className="icon-button" onClick={onCancel} aria-label="Close"><X size={18} /></button></div>
+      <p className="photo-editor-hint">Drag the photo to position it. The square preview is what your profile will show.</p>
+      <div className="photo-crop-frame">
+        {!ready && !error && <span>Loading photo…</span>}
+        <canvas ref={canvasRef} width={320} height={320} aria-label="Draggable square photo crop preview"
+          onPointerDown={(event) => { dragRef.current = { pointerX: event.clientX, pointerY: event.clientY, panX: pan.x, panY: pan.y }; event.currentTarget.setPointerCapture(event.pointerId); }}
+          onPointerMove={movePhoto}
+          onPointerUp={() => { dragRef.current = null; }}
+          onPointerCancel={() => { dragRef.current = null; }} />
+      </div>
+      <label className="photo-zoom-control">Zoom <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} /></label>
+      <div className="photo-editor-controls">
+        <button type="button" className="secondary-button" onClick={() => setRotation((value) => value - 90)}>↶ Rotate left</button>
+        <button type="button" className="secondary-button" onClick={() => setRotation((value) => value + 90)}>↷ Rotate right</button>
+        <button type="button" className="secondary-button" onClick={() => { setZoom(1); setRotation(0); setPan({ x: 0, y: 0 }); }}>Reset</button>
+      </div>
+      {error && <p className="form-error">{error}</p>}
+      <div className="modal-actions"><button type="button" className="secondary-button" onClick={onCancel}>Cancel</button><button type="button" className="primary-button" disabled={!ready || !!error} onClick={applyCrop}>Use photo</button></div>
+    </section>
+  </div>;
+}
+
 function App() {
   const { entries, user, authReady, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
@@ -97,6 +185,8 @@ function App() {
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profileEditorFile, setProfileEditorFile] = useState<File | null>(null);
+  const [profileFilePreview, setProfileFilePreview] = useState("");
   const [profileMessage, setProfileMessage] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -450,6 +540,13 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    if (!profileFile) { setProfileFilePreview(""); return; }
+    const url = URL.createObjectURL(profileFile);
+    setProfileFilePreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [profileFile]);
+
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user || !supabase) return;
@@ -460,7 +557,7 @@ function App() {
     try {
       if (profileFile) {
         if (!["image/jpeg", "image/png", "image/webp"].includes(profileFile.type)) throw new Error("Choose a JPG, PNG, or WebP image.");
-        if (profileFile.size > 5 * 1024 * 1024) throw new Error("Choose an image smaller than 5 MB.");
+        if (profileFile.size > 5 * 1024 * 1024) throw new Error("The edited photo must be smaller than 5 MB.");
         const nextPath = user.id + "/avatar";
         const { error: uploadError } = await supabase.storage.from("avatars").upload(nextPath, profileFile, { upsert: true, contentType: profileFile.type });
         if (uploadError) throw new Error(uploadError.message);
@@ -778,6 +875,8 @@ function App() {
         </form>
       </div>}
 
+      {profileEditorFile && <ProfilePhotoEditor file={profileEditorFile} onCancel={() => setProfileEditorFile(null)} onApply={(file) => { setProfileFile(file); setProfileEditorFile(null); setProfileMessage(""); }} />}
+
       {showAccount && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAccount(false); }}>
         <section className="entry-modal account-modal">
           <div className="modal-head"><div><p className="eyebrow">PHONE + PC</p><h2>Account & sync</h2></div><button type="button" className="icon-button" onClick={() => setShowAccount(false)} aria-label="Close"><X size={18} /></button></div>
@@ -789,7 +888,7 @@ function App() {
             <strong>Signed in as {displayedName}</strong><p>Your account entries sync across devices. Local browser entries stay here until you import them.</p>
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
-            <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>Username<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><label>Profile picture (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProfileFile(event.target.files?.[0] ?? null)} /></label>{profileFile && <span className="profile-file-name">Selected: {profileFile.name}</span>}{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
+            <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>Username<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><div className="profile-photo-field"><span className="profile-photo-label">Profile picture <span className="optional">(optional)</span></span><div className="profile-photo-row">{(profileFilePreview || profileAvatarUrl) && <img className="profile-photo-preview" src={profileFilePreview || profileAvatarUrl} alt="Profile photo preview" />}<label className="photo-choose-button" htmlFor="profile-photo-input">{profileFile ? "Change photo" : "Choose photo"}</label><input id="profile-photo-input" className="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (!file) return; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setProfileMessage("Choose a JPG, PNG, or WebP image."); return; } if (file.size > 15 * 1024 * 1024) { setProfileMessage("Choose an image smaller than 15 MB."); return; } setProfileMessage(""); setProfileEditorFile(file); }} /></div>{profileFile && <span className="profile-file-name">Photo cropped and ready to save.</span>}</div>{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
             <button className="secondary-button" onClick={() => void signOut()}>Sign out</button>
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>Sign in</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>Create account</button></div>
