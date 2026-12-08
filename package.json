@@ -59,7 +59,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}"
+      "artifactName": "${productName}.exe"
     },
     "portable": {
       "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
