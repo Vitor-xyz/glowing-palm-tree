@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "desktop:build": "tsc --noEmit && vite build --base=./",
-    "desktop:package": "npm run desktop:build && electron-builder --win nsis portable"
+    "desktop:package": "npm run desktop:build && electron-builder --win nsis portable --publish never"
   },
   "dependencies": {
     "@vitejs/plugin-react": "latest",
