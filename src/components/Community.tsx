@@ -307,6 +307,12 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
 
   if (!user) return <section className="panel community-join"><Users size={28}/><h2>Community</h2><p>Sign in to share training and nutrition progress with other members.</p><button className="primary-button" onClick={onSignIn}>{t("Sign in to continue")}</button></section>;
 
+  if (!communityAccessReady) return <section className="panel community-join"><Users size={28}/><h2>{t("Community")}</h2><p>{t("Checking community access…")}</p></section>;
+  if (isBanned && !isModerator) return <section className="community-page">
+    <div className="community-heading"><div><p className="eyebrow">{t("MEMBERS ONLY")}</p><h2>{t("Community")}</h2></div></div>
+    <section className="panel community-ban-notice"><ShieldAlert size={24}/><h3>{t("Community access is blocked")}</h3><p>{t("Your account is banned from viewing and posting in the community.")}</p>{banReason && <p><strong>{t("Reason")}:</strong> {banReason}</p>}</section>
+  </section>;
+
   return <section className="community-page">
     <div className="community-heading"><div><p className="eyebrow">{t("MEMBERS ONLY")}</p><h2>{t("Community")}</h2><p className="subheading">{t("Share progress, ask questions, and encourage other members.")}</p></div></div>
     {!supabase && <div className="setup-notice"><strong>{t("Connect an account to join.")}</strong><p>{t("The community is available to signed-in members when Supabase sync is configured.")}</p></div>}
