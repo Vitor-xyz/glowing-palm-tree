@@ -219,6 +219,11 @@ Object.assign(extraTranslations.de, {
   "The reason is saved with the ban and shown to the member.": "Der Grund wird mit der Sperre gespeichert und dem Mitglied angezeigt.", "This member is already banned.": "Dieses Mitglied ist bereits gesperrt.",
 });
 
+Object.assign(extraTranslations.pt, { "MODERATION": "MODERAÇÃO", "Could not ban this member.": "Não foi possível banir este membro." });
+Object.assign(extraTranslations.fr, { "MODERATION": "MODÉRATION", "Could not ban this member.": "Impossible de bannir ce membre." });
+Object.assign(extraTranslations.ru, { "MODERATION": "МОДЕРАЦИЯ", "Could not ban this member.": "Не удалось заблокировать этого участника." });
+Object.assign(extraTranslations.de, { "MODERATION": "MODERATION", "Could not ban this member.": "Dieses Mitglied konnte nicht gesperrt werden." });
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
