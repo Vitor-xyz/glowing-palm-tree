@@ -190,8 +190,20 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .theme-options{display:flex;gap:5px;padding:3px;background:#f1f3ef;border-radius:8px}
 .theme-options button{min-height:32px;padding:0 12px;border:0;border-radius:6px;background:transparent;color:#53615b;font-size:12px;font-weight:700}
 .theme-options button.selected{background:#fff;color:#287451;box-shadow:0 1px 3px #202f2910}
-.app-shell.theme-dark{filter:invert(1) hue-rotate(180deg)}
-.app-shell.theme-dark img,.app-shell.theme-dark video,.app-shell.theme-dark canvas{filter:invert(1) hue-rotate(180deg)}
+.app-shell.theme-dark{filter:none;color-scheme:dark;background:#111713;color:#e5ece7}
+.app-shell.theme-dark .sidebar,.app-shell.theme-dark .topbar,.app-shell.theme-dark .stat-card,.app-shell.theme-dark .panel,.app-shell.theme-dark .entry-modal,.app-shell.theme-dark .account-card,.app-shell.theme-dark .appearance-setting,.app-shell.theme-dark .nutrition-goal-card,.app-shell.theme-dark .community-comment,.app-shell.theme-dark .community-inline-form,.app-shell.theme-dark .food-picker,.app-shell.theme-dark .food-selection,.app-shell.theme-dark .routine-builder,.app-shell.theme-dark .routine-card,.app-shell.theme-dark .workout-exercise-card,.app-shell.theme-dark .exercise-demo-picker,.app-shell.theme-dark .exercise-demo-detail,.app-shell.theme-dark .exercise-library-panel,.app-shell.theme-dark .exercise-stat-grid>div{background:#1a221e!important;border-color:#323d36!important;color:#e5ece7}
+.app-shell.theme-dark .nav-item:hover,.app-shell.theme-dark .community-action:hover,.app-shell.theme-dark .community-icon-action:hover{background:#26332b!important}
+.app-shell.theme-dark :is(h1,h2,h3,p,span,small,strong,b,label,li){color:#dce6df}
+.app-shell.theme-dark :is(.workspace-label,.eyebrow,.stat-label,.subheading,.stat-foot,.timeline-time,.timeline-copy p,.entry-tag,.remaining,.macro-line,.week-day,.sync-note,.chart-value,.chart-label,.profile-copy span,.appearance-setting span,.food-results button span,.food-selection span,.food-selection small,.food-attribution,.micro-details,.exercise-demo-status,.exercise-demo-attribution,.exercise-meta,.exercise-count,.exercise-library-hint,.community-muted,.community-post-author small,.community-composer-footer,.nutrition-goal-heading small,.nutrition-goal-card>small){color:#a9b7ae}
+.app-shell.theme-dark :is(.primary-button,.save-button){color:#fff!important}
+.app-shell.theme-dark :is(.nav-item.active,.text-button,.week-link,.account-button,.food-source-link,.food-selection a,.community-action.selected,.routine-add-button,.exercise-detail-tabs button.selected,.positive){color:#91d5a8!important}
+.app-shell.theme-dark .nav-item.active,.app-shell.theme-dark .community-action.selected,.app-shell.theme-dark .routine-add-button{background:#25392c!important}
+.app-shell.theme-dark :is(input,select,textarea){background:#121815!important;border-color:#354139!important;color:#e5ece7!important}
+.app-shell.theme-dark :is(.icon-button,.date-button,.round-arrow,.secondary-button,.theme-options,.mode-tabs,.food-results button,.exercise-demo-results button,.exercise-library-results>button,.search-input,.date-switcher){background:#202923!important;border-color:#354139!important;color:#dce6df!important}
+.app-shell.theme-dark .theme-options button.selected,.app-shell.theme-dark .mode-tabs button.selected{background:#344238!important;color:#b1e2be!important}
+.app-shell.theme-dark :is(.nutrition-goals-form,.exercise-video-empty,.exercise-stat-grid>div,.chart-track,.progress-track,.nutrition-bar,.macro-track){background:#202923!important}
+.app-shell.theme-dark .brand{color:#e5ece7}
+.app-shell.theme-dark .brand-mark img,.app-shell.theme-dark img,.app-shell.theme-dark video,.app-shell.theme-dark canvas{filter:none}
 @media (min-width:701px){
   .app-shell :is(p,span,small,label,button,input,select,li,a,strong,b){font-size:clamp(13px,.9em,15px)!important;line-height:1.35}
 }
