@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView,
   ScrollView, StyleSheet, Text, TextInput, View,
@@ -58,6 +58,15 @@ function App() {
   const [foodSearchLoading, setFoodSearchLoading] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
   const [foodServings, setFoodServings] = useState("1");
+  const foodSearchRequest = useRef(0);
+
+  useEffect(() => {
+    if (!showForm || kind !== "Meal" || selectedFood) return;
+    const query = foodQuery.trim();
+    if (query.length < 2) { setFoodResults([]); setFoodSearchLoading(false); return; }
+    const timer = setTimeout(() => { void searchFoodDatabase(query); }, 350);
+    return () => { clearTimeout(timer); foodSearchRequest.current += 1; };
+  }, [foodQuery, showForm, kind, selectedFood]);
 
   const displayedUsername = profileUsername || user?.email?.split("@")[0] || "Athlete";
 
@@ -126,12 +135,19 @@ function App() {
     setShowForm(true);
   }
 
-  async function searchFoodDatabase() {
-    if (foodQuery.trim().length < 2) { setFormError("Enter at least two letters to search foods."); return; }
+  async function searchFoodDatabase(searchTerm = foodQuery) {
+    const query = searchTerm.trim();
+    if (query.length < 2) { setFoodResults([]); setFoodSearchLoading(false); return; }
+    const requestId = ++foodSearchRequest.current;
     setFoodSearchLoading(true); setFormError("");
-    try { setFoodResults(await searchFoods(foodQuery.trim())); }
-    catch (error) { setFormError(error instanceof Error ? error.message : "Food search failed."); }
-    finally { setFoodSearchLoading(false); }
+    try {
+      const results = await searchFoods(query);
+      if (requestId === foodSearchRequest.current) setFoodResults(results);
+    } catch (error) {
+      if (requestId === foodSearchRequest.current) setFormError(error instanceof Error ? error.message : "Food search failed.");
+    } finally {
+      if (requestId === foodSearchRequest.current) setFoodSearchLoading(false);
+    }
   }
 
   async function chooseFood(food: FoodSearchResult) {
@@ -334,9 +350,9 @@ function App() {
               {kind === "Meal" && <View style={styles.foodPicker}>
                 <Text style={styles.fieldLabel}>SEARCH USDA FOODDATA CENTRAL</Text>
                 <View style={styles.foodSearchRow}>
-                  <TextInput style={[styles.input, styles.foodSearchInput]} value={foodQuery} onChangeText={setFoodQuery} placeholder="Search foods, e.g. oats" placeholderTextColor="#a1aaa4" onSubmitEditing={() => void searchFoodDatabase()} />
-                  <Pressable style={styles.foodSearchButton} disabled={foodSearchLoading} onPress={() => void searchFoodDatabase()}><Text style={styles.foodSearchButtonText}>{foodSearchLoading ? "…" : "Search"}</Text></Pressable>
+                  <TextInput style={[styles.input, styles.foodSearchInput]} value={foodQuery} onChangeText={setFoodQuery} placeholder="Start typing, e.g. oats" placeholderTextColor="#a1aaa4" onSubmitEditing={() => void searchFoodDatabase()} autoCapitalize="none" />
                 </View>
+                {!selectedFood && <Text style={styles.foodResultMeta}>{foodQuery.trim().length < 2 ? "Type at least 2 letters for food suggestions." : foodSearchLoading ? "Searching USDA foods…" : foodResults.length ? "Tap a food to fill in its nutrition." : "No matches yet. Try another spelling."}</Text>}
                 {foodResults.map((food) => <Pressable key={food.fdcId} style={styles.foodResult} onPress={() => void chooseFood(food)}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{food.description}</Text><Text style={styles.foodResultMeta}>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</Text></View><Text style={styles.foodCalories}>{food.caloriesPer100g == null ? "—" : Math.round(food.caloriesPer100g)} kcal/100 g</Text></Pressable>)}
                 {selectedFood && <View style={styles.foodSelected}><Text style={styles.foodResultTitle}>{selectedFood.description}</Text><Text style={styles.foodResultMeta}>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</Text><Field label="SERVINGS" value={foodServings} onChangeText={changeFoodServings} placeholder="1" keyboardType="decimal-pad" /><Text style={styles.foodResultMeta}>Available micronutrients for this serving</Text>{Object.entries(scaleNutrients(selectedFood, n(foodServings))).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)).slice(0, 8).map(([name,value]) => <Text key={name} style={styles.foodResultMeta}>{name}: {value}</Text>)}</View>}
                 <Text style={styles.foodAttribution}>Food composition data from USDA FoodData Central.</Text>
