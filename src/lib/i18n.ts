@@ -185,6 +185,19 @@ Object.assign(extraTranslations.de, {
   "No blocked members.": "Keine blockierten Mitglieder.", "Could not unblock this member.": "Dieses Mitglied konnte nicht entsperrt werden.", "Member unblocked.": "Mitglied entsperrt.",
 });
 
+Object.assign(extraTranslations.pt, {
+  "This member is already blocked. Manage blocked members in Account & sync settings.": "Este membro já está bloqueado. Gerencie membros bloqueados nas configurações de Conta e sincronização.",
+});
+Object.assign(extraTranslations.fr, {
+  "This member is already blocked. Manage blocked members in Account & sync settings.": "Ce membre est déjà bloqué. Gérez les membres bloqués dans les paramètres Compte et synchronisation.",
+});
+Object.assign(extraTranslations.ru, {
+  "This member is already blocked. Manage blocked members in Account & sync settings.": "Этот участник уже заблокирован. Управляйте заблокированными участниками в настройках аккаунта и синхронизации.",
+});
+Object.assign(extraTranslations.de, {
+  "This member is already blocked. Manage blocked members in Account & sync settings.": "Dieses Mitglied ist bereits blockiert. Verwalte blockierte Mitglieder unter Konto und Synchronisierung.",
+});
+
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
