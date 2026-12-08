@@ -295,7 +295,18 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     await refresh();
   }
 
-  async function removeReportedReply(report: Report) {\n    const reply = report.community_comments;\n    if (!supabase || !reply || !window.confirm(t("Remove this reported reply?"))) return;\n    const { error } = await supabase.from("community_comments").delete().eq("id", reply.id);\n    if (error) { setMessage(error.message); return; }\n    setReports((current) => current.filter((item) => item.id !== report.id));\n    setComments((current) => ({ ...current, [reply.post_id]: (current[reply.post_id] ?? []).filter((item) => item.id !== reply.id) }));\n    setMessage(t("Reported reply removed."));\n    await refresh();\n  }\n\n  async function reviewReport(reportId: string) {
+  async function removeReportedReply(report: Report) {
+    const reply = report.community_comments;
+    if (!supabase || !reply || !window.confirm(t("Remove this reported reply?"))) return;
+    const { error } = await supabase.from("community_comments").delete().eq("id", reply.id);
+    if (error) { setMessage(error.message); return; }
+    setReports((current) => current.filter((item) => item.id !== report.id));
+    setComments((current) => ({ ...current, [reply.post_id]: (current[reply.post_id] ?? []).filter((item) => item.id !== reply.id) }));
+    setMessage(t("Reported reply removed."));
+    await refresh();
+  }
+
+  async function reviewReport(reportId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_reports").update({ status: "reviewed" }).eq("id", reportId);
     if (error) { setMessage(error.message); return; }
