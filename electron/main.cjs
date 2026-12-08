@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const path = require("node:path");
 
 function createWindow() {
@@ -36,6 +37,14 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+
+  if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.allowPrerelease = true;
+    autoUpdater.on("error", (error) => console.error("Update check failed:", error));
+    void autoUpdater.checkForUpdatesAndNotify();
+  }
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
