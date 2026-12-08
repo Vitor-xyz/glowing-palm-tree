@@ -273,12 +273,12 @@ function App() {
   async function saveRoutine() {
     if (routineName.trim().length < 2 || !routineDraftExercises.length) return;
     setRoutineSaving(true); setFormError("");
-    const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now());
-    const routine: TrainingRoutine = { id, name: routineName.trim(), split: routineSplit, exercises: routineDraftExercises };
+    let routine: TrainingRoutine = { id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()), name: routineName.trim(), split: routineSplit, exercises: routineDraftExercises };
     try {
       if (user && supabase) {
-        const { error } = await supabase.from("training_routines").insert({ id, user_id: user.id, name: routine.name, split: routine.split, exercises: routine.exercises });
+        const { data, error } = await supabase.from("training_routines").insert({ user_id: user.id, name: routine.name, split: routine.split, exercises: routine.exercises }).select("id").single();
         if (error) throw new Error(error.message);
+        routine = { ...routine, id: data.id as string };
       }
       setRoutines((current) => [routine, ...current]);
       setRoutineEditing(false); setRoutineName(""); setRoutineDraftExercises([]);
