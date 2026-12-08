@@ -16,6 +16,17 @@ as $$
   );
 $$;
 
+
+
+
+create table if not exists public.community_suspensions (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  moderator_id uuid not null references auth.users(id),
+  reason text not null default '',
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 create or replace function public.is_community_suspended()
 returns boolean
 language sql
@@ -29,14 +40,6 @@ as $$
       and (expires_at is null or expires_at > now())
   );
 $$;
-
-create table if not exists public.community_suspensions (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  moderator_id uuid not null references auth.users(id),
-  reason text not null default '',
-  expires_at timestamptz,
-  created_at timestamptz not null default now()
-);
 
 create table if not exists public.community_posts (
   id uuid primary key default gen_random_uuid(),
