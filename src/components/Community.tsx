@@ -33,7 +33,8 @@ function relativeDate(value: string) {
   return new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function Community({ user, username, onSignIn, translate }: { user: User | null; username: string; onSignIn: () => void; translate: (phrase: string) => string }) {\n  const t = translate;
+export function Community({ user, username, onSignIn, translate }: { user: User | null; username: string; onSignIn: () => void; translate: (phrase: string) => string }) {
+  const t = translate;
   const [posts, setPosts] = useState<Post[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
