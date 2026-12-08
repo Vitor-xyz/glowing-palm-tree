@@ -24,12 +24,32 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      # Publish targets in sequence so they attach to one draft release.
-      - name: Publish Setup installer draft
-        run: npx electron-builder --win nsis --publish always
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Add portable app to the same draft
-        run: npx electron-builder --win portable --publish always
+      - name: Create one draft release for this version
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const tag = `v${packageJson.version}`;
+            const { owner, repo } = context.repo;
+            const releases = await github.rest.repos.listReleases({ owner, repo, per_page: 100 });
+            const existing = releases.data.find((release) => release.tag_name === tag);
+            if (existing) {
+              if (!existing.draft) throw new Error(`Release ${tag} is already published.`);
+              core.info(`Reusing draft ${tag}.`);
+            } else {
+              await github.rest.repos.createRelease({
+                owner,
+                repo,
+                tag_name: tag,
+                target_commitish: context.sha,
+                name: `Glowing Palm Tree ${tag}`,
+                body: 'Windows beta release.',
+                draft: true,
+                prerelease: true,
+              });
+            }
+      - name: Publish Windows installers and updater files
+        run: npx electron-builder --win nsis portable --publish always
         env:
           GH_TOKEN: ${{ github.token }}
