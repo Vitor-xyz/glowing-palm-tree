@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, SafeAreaView,
+  Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, SafeAreaView,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { isSupabaseConfigured, supabase, Storage } from "./src/supabase";
+import { getLegalCopy } from "../src/lib/legalCopy";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
@@ -152,6 +153,9 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [accountUsername, setAccountUsername] = useState("");
   const [accountSubmitting, setAccountSubmitting] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const legal = getLegalCopy("en");
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [formError, setFormError] = useState("");
@@ -422,6 +426,7 @@ export default function App() {
     if (accountSubmitting) return;
     if (!email.trim() || !password) { setMessage("Enter your email and password."); return; }
     if (accountMode === "signup" && (accountUsername.trim().length < 2 || accountUsername.trim().length > 24)) { setMessage("Choose a username between 2 and 24 characters."); return; }
+    if (accountMode === "signup" && (!ageConfirmed || !termsAccepted)) { setMessage("Confirm your age and accept the privacy and community terms to create an account."); return; }
     setAccountSubmitting(true);
     setMessage(accountMode === "signin" ? "Signing in…" : "Creating account…");
     try {
@@ -627,18 +632,28 @@ export default function App() {
 
       <Modal visible={showAccount} transparent animationType="fade" onRequestClose={() => setShowAccount(false)}>
         <View style={styles.modalShade}><View style={styles.accountCard}>
-          <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)}><Text style={styles.close}>×</Text></Pressable></View>
+          <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)} accessibilityLabel="Close account settings"><Text style={styles.close}>×</Text></Pressable></View>
+          <ScrollView style={{ maxHeight: "82%" }} keyboardShouldPersistTaps="handled">
           {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
           : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
           : <View>
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
             <Field label="PASSWORD" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry />
-            {accountMode === "signup" && <><Field label="USERNAME" value={accountUsername} onChangeText={setAccountUsername} placeholder="Choose a username" autoCapitalize="none" /><Text style={styles.helper}>You can add a profile picture later; it’s optional.</Text></>}
+            {accountMode === "signup" && <><Field label="USERNAME" value={accountUsername} onChangeText={setAccountUsername} placeholder="Choose a username" autoCapitalize="none" /><Text style={styles.helper}>You can add a profile picture later; it’s optional.</Text><Pressable style={styles.consentRow} accessibilityRole="checkbox" accessibilityState={{ checked: ageConfirmed }} onPress={() => setAgeConfirmed((value) => !value)}><Text style={styles.consentMark}>{ageConfirmed ? "✓" : "○"}</Text><Text style={styles.helper}>{legal.ageCheck}</Text></Pressable><Pressable style={styles.consentRow} accessibilityRole="checkbox" accessibilityState={{ checked: termsAccepted }} onPress={() => setTermsAccepted((value) => !value)}><Text style={styles.consentMark}>{termsAccepted ? "✓" : "○"}</Text><Text style={styles.helper}>{legal.termsCheck}</Text></Pressable></>}
             {!!message && <Text style={styles.errorText}>{message}</Text>}
             <Text style={styles.helper}>Use the same account on your phone and PC.</Text>
             <Pressable style={[styles.saveButton, accountSubmitting && { opacity: 0.7 }]} disabled={accountSubmitting} onPress={() => void submitAccount()}><Text style={styles.saveText}>{accountSubmitting ? (accountMode === "signin" ? "Signing in…" : "Creating account…") : accountMode === "signin" ? "Sign in" : "Create account"}</Text></Pressable>
           </View>}
+          <View style={styles.legalPanel}>
+            <Text style={styles.noticeTitle}>{legal.privacy} · {legal.terms}</Text>
+            {legal.privacySections.map((item) => <View key={item.heading} style={styles.legalSection}><Text style={styles.legalHeading}>{item.heading}</Text><Text style={styles.noticeText}>{item.body}</Text></View>)}
+            {legal.termsSections.map((item) => <View key={item.heading} style={styles.legalSection}><Text style={styles.legalHeading}>{item.heading}</Text><Text style={styles.noticeText}>{item.body}</Text></View>)}
+            <Text style={styles.noticeText}>{legal.support}: vitorandrade0926@gmail.com</Text>
+            {user && <Pressable onPress={() => void Linking.openURL("mailto:vitorandrade0926@gmail.com?subject=Account%20and%20data%20deletion%20request")} accessibilityRole="link"><Text style={styles.legalLink}>{legal.deleteRequest}</Text></Pressable>}
+            <Text style={styles.noticeText}>{legal.healthNote}</Text>
+          </View>
+          </ScrollView>
         </View></View>
       </Modal>
     </SafeAreaView>
@@ -800,6 +815,8 @@ const styles = StyleSheet.create({
   noticeText: { fontSize: 11, lineHeight: 17, color: "#4f6257" },
   signOutButton: { alignSelf: "flex-start", marginTop: 3, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 8 },
   signOutText: { fontSize: 11, color: "#53645b", fontWeight: "700" },
+  consentRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 8 }, consentMark: { fontSize: 18, color: "#287451", width: 22 },
+  legalPanel: { marginTop: 18, padding: 13, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 10, gap: 7 }, legalSection: { borderTopWidth: 1, borderTopColor: "#e4e9e3", paddingTop: 9, marginTop: 5, gap: 4 }, legalHeading: { color: "#34443e", fontSize: 11, fontWeight: "800" }, legalLink: { color: "#287451", fontSize: 11, fontWeight: "700", paddingVertical: 8 },
   modeTabs: { flexDirection: "row", padding: 3, backgroundColor: "#f1f3ef", borderRadius: 9, marginBottom: 14 },
   modeTab: { flex: 1, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 7 },
   modeSelected: { backgroundColor: "#fff" },
