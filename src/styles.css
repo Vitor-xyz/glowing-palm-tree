@@ -350,3 +350,7 @@ h1{font:700 29px Manrope,sans-serif;letter-spacing:-1.1px;margin-bottom:7px;colo
 .app-shell.theme-dark .settings-legal p{color:#b8c5bc}
 .app-shell.theme-dark .settings-legal a{color:#91d5a8}
 .app-shell.theme-dark .settings-legal section{border-color:#323d36}
+
+/* Keep secondary text readable against the bright surfaces */
+.app-shell:not(.theme-dark) :is(.workspace-label,.eyebrow,.stat-label,.subheading,.stat-foot,.timeline-time,.timeline-copy p,.entry-tag,.remaining,.macro-line,.week-day,.sync-note,.chart-value,.chart-label,.profile-copy span,.appearance-setting span,.inline-message,.food-results button span,.food-selection span,.food-selection small,.food-attribution,.micro-details,.exercise-demo-status,.exercise-demo-attribution,.exercise-meta,.exercise-count,.exercise-library-hint,.community-muted,.community-post-author small,.community-composer-footer,.nutrition-goal-heading small,.nutrition-goal-card>small){color:#58675e!important}
+.app-shell:not(.theme-dark) :is(input,textarea)::placeholder{color:#69766f!important;opacity:1}
