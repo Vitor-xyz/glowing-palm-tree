@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useTrainingData } from "./hooks/useTrainingData";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { getLegalCopy } from "./lib/legalCopy";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./lib/exerciseData";
@@ -167,6 +168,7 @@ function App() {
   const [theme, setTheme] = useState<"bright" | "dark">(() => { try { return localStorage.getItem("glowingPalmTree.theme") === "dark" ? "dark" : "bright"; } catch { return "bright"; } });
   const [language, setLanguage] = useState<Language>(() => { try { const saved = localStorage.getItem("glowingPalmTree.language"); return languageOptions.some((option) => option.value === saved) ? saved as Language : "en"; } catch { return "en"; } });
   const t = (phrase: string) => translate(language, phrase);
+  const legal = getLegalCopy(language);
   const [nutritionGoals, setNutritionGoals] = useState<NutritionGoals>(loadLocalNutritionGoals);
   const [nutritionGoalDraft, setNutritionGoalDraft] = useState({ calories: "", protein: "", carbs: "", fat: "" });
   const [nutritionGoalsEditing, setNutritionGoalsEditing] = useState(false);
@@ -182,6 +184,7 @@ function App() {
   const [accountEmail, setAccountEmail] = useState("");
   const [accountPassword, setAccountPassword] = useState("");
   const [accountUsername, setAccountUsername] = useState("");
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
   const [profileFile, setProfileFile] = useState<File | null>(null);
@@ -922,11 +925,19 @@ function App() {
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>{t("Sign in")}</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>{t("Create account")}</button></div>
             <label>{t("Email")}<input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required /></label>
             <label>{t("Password")}<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={8} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
-            {accountMode === "signup" && <><label>{t("Username")}<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label><p className="subheading">{t("You can add a profile picture later; it’s optional.")}</p></>}
+            {accountMode === "signup" && <><label>{t("Username")}<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label><p className="subheading">{t("You can add a profile picture later; it’s optional.")}</p><label className="consent-check"><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} required /><span>{legal.ageCheck}</span></label><label className="consent-check"><input type="checkbox" required /><span>{legal.termsCheck}</span></label></>}
             {message && <p className="form-error">{message}</p>}
             <p className="subheading">{t("Sign in on both devices to see the same training log.")}</p>
             <button className="primary-button" type="submit" disabled={!authReady}>{accountMode === "signin" ? "Sign in" : "Create account"}</button>
           </form>}
+          <details className="settings-legal" id="privacy-and-community" open>
+            <summary>{legal.privacy} · {legal.terms}</summary>
+            {legal.privacySections.map((item) => <section key={item.heading}><h3>{item.heading}</h3><p>{item.body}</p></section>)}
+            <p className="legal-support"><a href="mailto:vitorandrade0926@gmail.com?subject=Glowing%20Palm%20Tree%20privacy%20or%20data%20request">{legal.support}: vitorandrade0926@gmail.com</a></p>
+            {user && <a className="legal-delete-link" href={"mailto:vitorandrade0926@gmail.com?subject=" + encodeURIComponent("Account and data deletion request") + "&body=" + encodeURIComponent("Please delete my Glowing Palm Tree account and associated data.\n\nUsername: " + displayedName + "\nAccount email: " + (user.email ?? ""))}>{legal.deleteRequest}</a>}
+            <section><h3>{legal.community}</h3>{legal.termsSections.map((item) => <div key={item.heading}><h4>{item.heading}</h4><p>{item.body}</p></div>)}</section>
+            <p className="legal-health-note">{legal.healthNote}</p>
+          </details>
         </section>
       </div>}
     </div>
