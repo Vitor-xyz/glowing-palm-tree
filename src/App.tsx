@@ -930,7 +930,7 @@ function App() {
             <p className="subheading">{t("Sign in on both devices to see the same training log.")}</p>
             <button className="primary-button" type="submit" disabled={!authReady}>{accountMode === "signin" ? "Sign in" : "Create account"}</button>
           </form>}
-          <details className="settings-legal" id="privacy-and-community" open>
+          <details className="settings-legal" id="privacy-and-community">
             <summary>{legal.privacy} · {legal.terms}</summary>
             {legal.privacySections.map((item) => <section key={item.heading}><h3>{item.heading}</h3><p>{item.body}</p></section>)}
             <p className="legal-support"><a href="mailto:vitorandrade0926@gmail.com?subject=Glowing%20Palm%20Tree%20privacy%20or%20data%20request">{legal.support}: vitorandrade0926@gmail.com</a></p>
