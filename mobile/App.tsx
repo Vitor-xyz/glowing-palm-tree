@@ -649,7 +649,7 @@ export default function App() {
             <Text style={styles.noticeTitle}>{legal.privacy} · {legal.terms}</Text>
             {legal.privacySections.map((item) => <View key={item.heading} style={styles.legalSection}><Text style={styles.legalHeading}>{item.heading}</Text><Text style={styles.noticeText}>{item.body}</Text></View>)}
             {legal.termsSections.map((item) => <View key={item.heading} style={styles.legalSection}><Text style={styles.legalHeading}>{item.heading}</Text><Text style={styles.noticeText}>{item.body}</Text></View>)}
-            <Text style={styles.noticeText}>{legal.support}: vitorandrade0926@gmail.com</Text>
+            <Pressable onPress={() => void Linking.openURL("mailto:vitorandrade0926@gmail.com?subject=Glowing%20Palm%20Tree%20privacy%20or%20account%20question")} accessibilityRole="link"><Text style={styles.legalLink}>{legal.support}: vitorandrade0926@gmail.com</Text></Pressable>
             {user && <Pressable onPress={() => void Linking.openURL("mailto:vitorandrade0926@gmail.com?subject=Account%20and%20data%20deletion%20request")} accessibilityRole="link"><Text style={styles.legalLink}>{legal.deleteRequest}</Text></Pressable>}
             <Text style={styles.noticeText}>{legal.healthNote}</Text>
           </View>
