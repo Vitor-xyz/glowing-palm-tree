@@ -165,6 +165,11 @@ export default function App() {
   const [mfaGateBusy, setMfaGateBusy] = useState(false);
   const [mfaGateMessage, setMfaGateMessage] = useState("");
   const [mfaCheckRetry, setMfaCheckRetry] = useState(0);
+  const [mfaFactors, setMfaFactors] = useState<Array<{id:string;friendlyName:string}>>([]);
+  const [mfaEnrollment, setMfaEnrollment] = useState<{id:string;secret:string} | null>(null);
+  const [mfaSetupCode, setMfaSetupCode] = useState("");
+  const [mfaSetupBusy, setMfaSetupBusy] = useState(false);
+  const [mfaSetupMessage, setMfaSetupMessage] = useState("");
   const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
@@ -462,6 +467,56 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    if (!showAccount || !user || !supabase) { setMfaFactors([]); return; }
+    void supabase.auth.mfa.listFactors().then(({ data, error }) => {
+      if (!error) setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name ?? "Authenticator app" })));
+      else setMfaSetupMessage("Could not load two-step sign-in settings. Please try again.");
+    });
+  }, [showAccount, user?.id]);
+
+  async function startMfaEnrollment() {
+    if (!supabase) return;
+    setMfaSetupBusy(true); setMfaSetupMessage("");
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Glowing Palm Tree" });
+      if (error) throw error;
+      setMfaEnrollment({ id: data.id, secret: data.totp.secret });
+      setMfaSetupCode("");
+    } catch { setMfaSetupMessage("Could not start two-step sign-in setup. Please try again."); }
+    finally { setMfaSetupBusy(false); }
+  }
+
+  async function verifyMfaEnrollment() {
+    if (!supabase || !mfaEnrollment || !/^\\d{6,8}$/.test(mfaSetupCode.trim())) return;
+    setMfaSetupBusy(true); setMfaSetupMessage("");
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaEnrollment.id });
+      if (challengeError) throw challengeError;
+      const { error } = await supabase.auth.mfa.verify({ factorId: mfaEnrollment.id, challengeId: challenge.id, code: mfaSetupCode.trim() });
+      if (error) throw error;
+      setMfaEnrollment(null); setMfaSetupCode(""); setMfaSetupMessage("Two-step sign-in is enabled.");
+      setMfaCheckedUserId(user?.id ?? null);
+      const { data } = await supabase.auth.mfa.listFactors();
+      setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name ?? "Authenticator app" })));
+    } catch { setMfaSetupMessage("That code could not be verified. Check your authenticator and try again."); }
+    finally { setMfaSetupBusy(false); }
+  }
+
+  async function removeMfaFactor(factorId: string) {
+    if (!supabase) return;
+    setMfaSetupBusy(true); setMfaSetupMessage("");
+    try {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId });
+      if (error) throw error;
+      setMfaFactors((factors) => factors.filter((factor) => factor.id !== factorId));
+      setMfaSetupMessage("Two-step sign-in was removed.");
+      await supabase.auth.refreshSession();
+      setMfaCheckedUserId(user?.id ?? null);
+    } catch { setMfaSetupMessage("Could not remove two-step sign-in. Verify your authenticator and try again."); }
+    finally { setMfaSetupBusy(false); }
+  }
+
   async function verifyMfaSignIn() {
     if (!supabase || !/^\\d{6,8}$/.test(mfaGateCode.trim())) return;
     setMfaGateBusy(true); setMfaGateMessage("");
@@ -673,7 +728,7 @@ export default function App() {
           <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)} accessibilityLabel="Close account settings"><Text style={styles.close}>×</Text></Pressable></View>
           <ScrollView style={{ maxHeight: "82%" }} keyboardShouldPersistTaps="handled">
           {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
-          : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
+          : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<View style={styles.mfaMobilePanel}><Text style={styles.noticeTitle}>Two-step sign-in</Text><Text style={styles.noticeText}>Protect this account with an authenticator app. This is enforced on your phone and PC after setup.</Text>{!mfaFactors.length && !mfaEnrollment && <Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void startMfaEnrollment()}><Text style={styles.signOutText}>{mfaSetupBusy ? "Setting up…" : "Set up authenticator"}</Text></Pressable>}{mfaFactors.map((factor) => <View key={factor.id} style={styles.mfaMobileRow}><Text style={styles.noticeText}>{factor.friendlyName} · Enabled</Text><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void removeMfaFactor(factor.id)}><Text style={styles.signOutText}>Remove</Text></Pressable></View>)}{mfaEnrollment && <View style={styles.mfaMobilePanel}><Text style={styles.noticeText}>In your authenticator app, choose manual setup and enter this key:</Text><Text selectable style={styles.mfaSecret}>{mfaEnrollment.secret}</Text><TextInput style={styles.input} keyboardType="number-pad" textContentType="oneTimeCode" value={mfaSetupCode} onChangeText={(value) => setMfaSetupCode(value.replace(/\\D/g, "").slice(0,8))} placeholder="Authenticator code" /><Pressable style={styles.saveButton} disabled={mfaSetupBusy || mfaSetupCode.length < 6} onPress={() => void verifyMfaEnrollment()}><Text style={styles.saveText}>{mfaSetupBusy ? "Verifying…" : "Verify and enable"}</Text></Pressable><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => {setMfaEnrollment(null);setMfaSetupCode("");}}><Text style={styles.signOutText}>Cancel setup</Text></Pressable></View>}{!!mfaSetupMessage && <Text style={styles.errorText}>{mfaSetupMessage}</Text>}</View><Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
           : <View>
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
@@ -864,6 +919,7 @@ const styles = StyleSheet.create({
   signOutText: { fontSize: 11, color: "#53645b", fontWeight: "700" },
   consentRow: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 8 }, consentMark: { fontSize: 18, color: "#287451", width: 22 },
   legalPanel: { marginTop: 18, padding: 13, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 10, gap: 7 }, legalSection: { borderTopWidth: 1, borderTopColor: "#e4e9e3", paddingTop: 9, marginTop: 5, gap: 4 }, legalHeading: { color: "#34443e", fontSize: 11, fontWeight: "800" }, legalLink: { color: "#287451", fontSize: 11, fontWeight: "700", paddingVertical: 8 },
+  mfaMobilePanel: { marginTop: 12, padding: 12, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 10, gap: 8 }, mfaMobileRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }, mfaSecret: { color: "#34443e", fontSize: 13, fontWeight: "800", letterSpacing: 1.2, padding: 10, backgroundColor: "#f5f8f4", borderRadius: 8 },
   modeTabs: { flexDirection: "row", padding: 3, backgroundColor: "#f1f3ef", borderRadius: 9, marginBottom: 14 },
   modeTab: { flex: 1, height: 34, alignItems: "center", justifyContent: "center", borderRadius: 7 },
   modeSelected: { backgroundColor: "#fff" },
