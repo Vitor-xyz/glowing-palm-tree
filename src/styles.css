@@ -602,3 +602,24 @@ body{background:var(--gpt-canvas);color:var(--gpt-ink)}
 .app-shell.theme-dark .meal-goal-preview,.app-shell.theme-dark .nutrition-goal-link{background:var(--gpt-surface-soft);border-color:var(--gpt-border);color:#a7dfb7}
 .app-shell.theme-dark .meal-goal-preview>div:last-child>span{background:var(--gpt-surface);border-color:var(--gpt-border)}
 .app-shell.theme-dark .body-weight-chart{border-color:var(--gpt-border)}
+
+
+/* Help and support */
+.help-modal{width:min(650px,100%);gap:15px}
+.help-modal>.subheading{margin:-7px 0 0;line-height:1.55}
+.help-topic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.help-topic{display:grid;gap:5px;text-align:left;padding:14px;border:1px solid var(--gpt-border,#e3e8e2);border-radius:12px;background:var(--gpt-surface-soft,#f7f9f6);color:var(--gpt-ink,#253c34);cursor:pointer;transition:transform .18s ease,border-color .18s ease,background .18s ease}
+.help-topic:hover{transform:translateY(-2px);border-color:var(--gpt-accent,#64a77f)}
+.help-topic strong{font-size:13px}
+.help-topic span,.help-faq p,.help-contact p{font-size:12px;line-height:1.55;color:var(--gpt-muted,#748078)}
+.help-faq{display:grid;gap:8px}
+.help-faq h3,.help-contact h3{margin:0;font-size:14px;color:var(--gpt-ink,#253c34)}
+.help-faq details{border:1px solid var(--gpt-border,#e3e8e2);border-radius:10px;padding:11px 13px;background:var(--gpt-surface,#fff)}
+.help-faq summary{font-size:12px;font-weight:700;color:var(--gpt-ink,#253c34);cursor:pointer}
+.help-faq p{margin:9px 0 1px}
+.help-contact{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px;border:1px solid var(--gpt-border,#e3e8e2);border-radius:13px;background:var(--gpt-surface-soft,#f7f9f6)}
+.help-contact p{margin:5px 0 0}
+.help-email-button{display:inline-flex;align-items:center;justify-content:center;flex:none;text-decoration:none;padding:0 16px}
+.app-shell.theme-dark .help-topic,.app-shell.theme-dark .help-faq details,.app-shell.theme-dark .help-contact{background:var(--gpt-surface-soft);border-color:var(--gpt-border)}
+@media(max-width:700px){.help-topic-grid{grid-template-columns:1fr}.help-contact{align-items:flex-start;flex-direction:column}.help-email-button{min-height:42px;width:100%}}
+@media(prefers-reduced-motion:reduce){.help-topic{transition:none}.help-topic:hover{transform:none}}
