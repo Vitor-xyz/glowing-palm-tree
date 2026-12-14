@@ -25,3 +25,22 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build web app
         run: npm run build
+
+  mobile-typecheck:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install mobile dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Type-check the mobile app
+        run: npm run typecheck
