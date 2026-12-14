@@ -39,6 +39,8 @@ type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string |
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
 type NutritionGoals = { calories: number; protein: number; carbs: number; fat: number };
 type BlockedCommunityMember = { blocked_id: string; username: string; created_at: string };
+type BodyMetric = { id: string; measured_on: string; weight_kg: number; note: string };
+type FoodShortcut = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number; favorite: boolean; source: "usda" | "custom" };
 
 function normalizeNutritionGoals(value: unknown): NutritionGoals {
   const source = value && typeof value === "object" ? value as Record<string, unknown> : {};
@@ -175,6 +177,20 @@ function App() {
   const [nutritionGoalsSaving, setNutritionGoalsSaving] = useState(false);
   const [nutritionGoalsMessage, setNutritionGoalsMessage] = useState("");
   const [selectedDate, setSelectedDate] = useState(localDateKey());
+  const [gettingStartedDismissed, setGettingStartedDismissed] = useState(() => { try { return localStorage.getItem("glowingPalmTree.gettingStarted.v1") === "done"; } catch { return false; } });
+  const [restSeconds, setRestSeconds] = useState(90);
+  const [restRunning, setRestRunning] = useState(false);
+  const [foodShortcuts, setFoodShortcuts] = useState<FoodShortcut[]>(() => { try { return JSON.parse(localStorage.getItem("glowingPalmTree.foodShortcuts.v1") || "[]") as FoodShortcut[]; } catch { return []; } });
+  const [customFoodName, setCustomFoodName] = useState("");
+  const [customFoodMacros, setCustomFoodMacros] = useState({ calories: "", protein: "", carbs: "", fat: "" });
+  const [bodyMetrics, setBodyMetrics] = useState<BodyMetric[]>(() => { try { return JSON.parse(localStorage.getItem("glowingPalmTree.bodyMetrics.v1") || "[]") as BodyMetric[]; } catch { return []; } });
+  const [bodyWeightDraft, setBodyWeightDraft] = useState("");
+  const [bodyMetricSaving, setBodyMetricSaving] = useState(false);
+  const [accountActionMessage, setAccountActionMessage] = useState("");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [blockedMembers, setBlockedMembers] = useState<BlockedCommunityMember[]>([]);
@@ -255,6 +271,17 @@ function App() {
   }, [routines, user?.id]);
 
   useEffect(() => {
+    if (!user || !supabase) return;
+    let active = true;
+    void supabase.from("body_metrics").select("id,measured_on,weight_kg,note").eq("user_id", user.id).order("measured_on", { ascending: false }).limit(90).then(({ data, error }) => {
+      if (!active) return;
+      if (!error) setBodyMetrics((data ?? []).map((item) => ({ id: item.id as string, measured_on: item.measured_on as string, weight_kg: Number(item.weight_kg), note: String(item.note ?? "") })));
+      else setMessage("Could not load body weight history: " + error.message);
+    });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
     if (!showForm || kind !== "Meal" || selectedFood) return;
     const query = foodQuery.trim();
     if (query.length < 2) { setFoodResults([]); setFoodSearchLoading(false); return; }
@@ -266,6 +293,9 @@ function App() {
 
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.language", language); } catch { /* local storage unavailable */ } }, [language]);
+  useEffect(() => { try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1", JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ } }, [foodShortcuts]);
+  useEffect(() => { if (!user) try { localStorage.setItem("glowingPalmTree.bodyMetrics.v1", JSON.stringify(bodyMetrics)); } catch { /* local storage unavailable */ } }, [bodyMetrics, user?.id]);
+  useEffect(() => { if (!restRunning) return; const timer = window.setInterval(() => setRestSeconds((seconds) => { if (seconds <= 1) { setRestRunning(false); return 0; } return seconds - 1; }), 1000); return () => window.clearInterval(timer); }, [restRunning]);
 
   useEffect(() => {
     if (!showAccount || !user || !supabase) { setBlockedMembers([]); setBlockedMembersMessage(""); return; }
@@ -473,10 +503,18 @@ function App() {
     openForm("Strength");
     setTitle(routine.name);
     setExercises(String(routine.exercises.length));
-    setWorkoutExercises(routine.exercises.map((item) => ({
-      exerciseId: item.exerciseId, name: item.name, target: item.target, equipment: item.equipment,
-      sets: Array.from({ length: item.plannedSets }, () => ({ weight: "", reps: String(item.plannedReps) })),
-    })));
+    setWorkoutExercises(routine.exercises.map((item) => {
+      const previous = [...entries].filter((entry) => entry.type === "Strength" && entry.date < selectedDate)
+        .sort((left, right) => (right.date + right.time).localeCompare(left.date + left.time))
+        .flatMap((entry) => entry.exerciseLogs ?? []).find((exercise) => exercise.exerciseId === item.exerciseId);
+      return {
+        exerciseId: item.exerciseId, name: item.name, target: item.target, equipment: item.equipment,
+        sets: Array.from({ length: item.plannedSets }, (_, index) => ({
+          weight: previous?.sets[index] ? String(previous.sets[index].weightKg) : "",
+          reps: previous?.sets[index] ? String(previous.sets[index].reps) : String(item.plannedReps),
+        })),
+      };
+    }));
   }
 
   async function searchFoodDatabase(searchTerm = foodQuery) {
