@@ -538,7 +538,7 @@ function App() {
   function saveCurrentMealShortcut() {
     const name = title.trim();
     if (name.length < 2) return;
-    const id = "meal-" + name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const id = "meal-" + encodeURIComponent(name.toLocaleLowerCase());
     const item: FoodShortcut = { id, name, calories: Number(calories) || 0, protein: Number(protein) || 0, carbs: Number(carbs) || 0, fat: Number(fat) || 0, favorite: true, source: "custom" };
     setFoodShortcuts((items) => [item, ...items.filter((food) => food.id !== id)].slice(0, 40));
     setMessage(t("Meal saved to favourites."));
