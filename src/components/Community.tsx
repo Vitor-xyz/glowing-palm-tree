@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Heart, MessageCircle, ShieldAlert, ShieldCheck, Trash2, UserRoundX, Users, X } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "../lib/supabase";
+import { safeUserError } from "../lib/safeUserError";
 
 type Post = {
   id: string;
@@ -89,7 +90,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
         client.from("community_bans").select("user_id,reason,created_at").eq("user_id", signedInUser.id).maybeSingle(),
       ]);
       if (!active) return;
-      if (postResult.error) { setMessage("Community could not load: " + postResult.error.message); setCommunityAccessReady(true); return; }
+      if (postResult.error) { setMessage("Community could not load. Please try again."); setCommunityAccessReady(true); return; }
       if (ownBanResult.error) { setBanControlsReady(false); setIsBanned(false); setBanReason(""); }
       else { setBanControlsReady(true); setIsBanned(Boolean(ownBanResult.data)); setBanReason(ownBanResult.data?.reason ?? ""); }
       setCommunityAccessReady(true);
@@ -123,7 +124,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
         setSuspensions([]); setBannedMembers([]);
       }
     }
-    void load().catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not load the community feed."); });
+    void load().catch((error) => { if (active) setMessage(safeUserError(error, "Could not load the community feed.")); });
     return () => { active = false; };
   }, [user?.id]);
 
@@ -158,7 +159,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       });
       if (error) throw new Error(error.message);
       setBody(""); setMessage(t("Your post is live for signed-in members.")); await refresh();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not publish your post."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not publish your post.")); }
     finally { setBusy(false); }
   }
 
@@ -171,7 +172,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
         : await supabase.from("community_reactions").insert({ post_id: post.id, user_id: user.id });
       if (result.error) throw new Error(result.error.message);
       await refresh();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update reaction."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not update reaction.")); }
     finally { setBusy(false); }
   }
 
@@ -187,7 +188,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     if (openComments === postId) { setOpenComments(null); return; }
     setOpenComments(postId);
     try { await loadComments(postId); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Could not load comments."); }
+    catch (error) { setMessage(safeUserError(error, "Could not load comments.")); }
   }
 
   async function addComment(event: FormEvent<HTMLFormElement>, postId: string) {
@@ -201,7 +202,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       if (error) throw new Error(error.message);
       setCommentDrafts((drafts) => ({ ...drafts, [postId]: "" }));
       await loadComments(postId); await refresh();
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not post your comment."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not post your comment.")); }
     finally { setBusy(false); }
   }
 
@@ -226,7 +227,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
       const { error } = await supabase.from("community_reports").insert({ post_id: postId, comment_id: null, reporter_id: user.id, reason: reportDraft.trim() });
       if (error) throw new Error(error.message);
       setReportingPost(null); setReportDraft(""); setMessage(t("Report sent to the moderators."));
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not submit report."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not submit report.")); }
     finally { setBusy(false); }
   }
 
@@ -246,21 +247,21 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     if (!user || !supabase || !window.confirm(t("Block this member? Their posts will be hidden from your feed."))) return;
     const { error } = await supabase.from("community_blocks").insert({ blocker_id: user.id, blocked_id: blockedId, username: blockedName });
     if (error?.code === "23505") { setMessage(t("This member is already blocked. Manage blocked members in Account & sync settings.")); return; }
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setMessage(t("Member blocked. You can manage blocked members in Account & sync settings.")); await refresh();
   }
 
   async function hidePost(postId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_posts").update({ status: "hidden" }).eq("id", postId);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setMessage("Post hidden from the member feed."); await refresh();
   }
 
   async function deletePost(postId: string) {
     if (!supabase || !window.confirm(t("Permanently remove this post and its comments?"))) return;
     const { error } = await supabase.from("community_posts").delete().eq("id", postId);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setMessage("Post removed."); await refresh();
   }
 
@@ -303,7 +304,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   async function unbanMember(memberId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_bans").delete().eq("user_id", memberId);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setBannedMembers((current) => current.filter((item) => item.user_id !== memberId));
     setMessage(t("Member unbanned."));
     await refresh();
@@ -313,7 +314,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     const reply = report.community_comments;
     if (!supabase || !reply || !window.confirm(t("Remove this reported reply?"))) return;
     const { error } = await supabase.from("community_comments").delete().eq("id", reply.id);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setReports((current) => current.filter((item) => item.id !== report.id));
     setComments((current) => ({ ...current, [reply.post_id]: (current[reply.post_id] ?? []).filter((item) => item.id !== reply.id) }));
     setMessage(t("Reported reply removed."));
@@ -323,7 +324,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   async function reviewReport(reportId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_reports").update({ status: "reviewed" }).eq("id", reportId);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setReports((current) => current.filter((report) => report.id !== reportId));
   }
 
@@ -333,7 +334,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
     const { error } = await supabase.from("community_suspensions").upsert({
       user_id: memberId, moderator_id: user.id, reason: "Posting paused by a moderator for 7 days.", expires_at: expiresAt,
     });
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setMessage("Member posting suspended for 7 days.");
     setSuspensions((current) => [...current.filter((item) => item.user_id !== memberId), { user_id: memberId, reason: "Posting paused by a moderator for 7 days.", expires_at: expiresAt }]);
   }
@@ -341,7 +342,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
   async function restoreMember(memberId: string) {
     if (!supabase) return;
     const { error } = await supabase.from("community_suspensions").delete().eq("user_id", memberId);
-    if (error) { setMessage(error.message); return; }
+    if (error) { setMessage("This community action could not be completed. Please try again."); return; }
     setSuspensions((current) => current.filter((item) => item.user_id !== memberId));
   }
 
