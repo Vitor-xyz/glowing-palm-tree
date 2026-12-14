@@ -275,6 +275,51 @@ for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">
   Object.assign(dictionaries[language], extraTranslations[language]);
 }
 
+Object.assign(dictionaries.pt, {
+  "Weekly lifting volume": "Volume semanal de musculação",
+  "kg × reps": "kg × repetições",
+  "Lifting volume by day for the selected week": "Volume de musculação por dia na semana selecionada",
+  "Log weighted sets to see your weekly lifting volume.": "Registe séries com peso para ver o volume semanal de musculação.",
+  "Body weight trend": "Evolução do peso corporal",
+  "Edit goals": "Editar metas",
+  "Set daily limits": "Definir metas diárias",
+  "No daily target set": "Nenhuma meta diária definida",
+  "Carbohydrates": "Hidratos de carbono",
+});
+Object.assign(dictionaries.fr, {
+  "Weekly lifting volume": "Volume de musculation hebdomadaire",
+  "kg × reps": "kg × répétitions",
+  "Lifting volume by day for the selected week": "Volume de musculation par jour pour la semaine sélectionnée",
+  "Log weighted sets to see your weekly lifting volume.": "Enregistrez des séries avec poids pour voir votre volume de musculation hebdomadaire.",
+  "Body weight trend": "Évolution du poids corporel",
+  "Edit goals": "Modifier les objectifs",
+  "Set daily limits": "Définir les objectifs quotidiens",
+  "No daily target set": "Aucun objectif quotidien défini",
+  "Carbohydrates": "Glucides",
+});
+Object.assign(dictionaries.ru, {
+  "Weekly lifting volume": "Недельный объём силовых тренировок",
+  "kg × reps": "кг × повторения",
+  "Lifting volume by day for the selected week": "Объём силовых тренировок по дням выбранной недели",
+  "Log weighted sets to see your weekly lifting volume.": "Записывайте подходы с весом, чтобы видеть недельный объём силовых тренировок.",
+  "Body weight trend": "Изменение массы тела",
+  "Edit goals": "Изменить цели",
+  "Set daily limits": "Задать дневные цели",
+  "No daily target set": "Дневная цель не задана",
+  "Carbohydrates": "Углеводы",
+});
+Object.assign(dictionaries.de, {
+  "Weekly lifting volume": "Wöchentliches Krafttrainingsvolumen",
+  "kg × reps": "kg × Wiederholungen",
+  "Lifting volume by day for the selected week": "Krafttrainingsvolumen pro Tag in der ausgewählten Woche",
+  "Log weighted sets to see your weekly lifting volume.": "Erfasse gewichtete Sätze, um dein wöchentliches Krafttrainingsvolumen zu sehen.",
+  "Body weight trend": "Gewichtsverlauf",
+  "Edit goals": "Ziele bearbeiten",
+  "Set daily limits": "Tagesziele festlegen",
+  "No daily target set": "Kein Tagesziel festgelegt",
+  "Carbohydrates": "Kohlenhydrate",
+});
+
 export function translate(language: Language, phrase: string): string {
   if (language === "en") return phrase;
   return dictionaries[language][phrase] ?? phrase;
