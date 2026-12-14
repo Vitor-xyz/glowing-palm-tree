@@ -206,6 +206,7 @@ function App() {
   const [mfaCheckRetry, setMfaCheckRetry] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [blockedMembers, setBlockedMembers] = useState<BlockedCommunityMember[]>([]);
   const [blockedMembersLoading, setBlockedMembersLoading] = useState(false);
   const [blockedMembersMessage, setBlockedMembersMessage] = useState("");
@@ -959,7 +960,7 @@ function App() {
         </nav>
         <div className="sidebar-bottom">
           <button className="nav-item" onClick={() => setShowAccount(true)}><Settings size={18} /><span>{t("Account & sync")}</span></button>
-          <button className="nav-item"><CircleHelp size={18} /><span>{t("Help & support")}</span></button>
+          <button className="nav-item" onClick={() => setShowHelp(true)}><CircleHelp size={18} /><span>{t("Help & support")}</span></button>
           <button className="profile-card profile-button" onClick={() => setShowAccount(true)}>
             <div className="avatar">{profileAvatarUrl ? <img src={profileAvatarUrl} alt={displayedName + " profile"} /> : user ? displayedName.slice(0, 1).toUpperCase() : "JD"}</div>
             <div className="profile-copy"><strong>{user ? displayedName : "Local profile"}</strong><span>{user ? "Synced account" : "Saved on this browser"}</span></div>
@@ -1223,6 +1224,29 @@ function App() {
       </div>}
 
       {profileEditorFile && <ProfilePhotoEditor file={profileEditorFile} onCancel={() => setProfileEditorFile(null)} onApply={(file) => { setProfileFile(file); setProfileEditorFile(null); setProfileMessage(""); }} />}
+
+      {showHelp && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowHelp(false); }}>
+        <section className="entry-modal help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title">
+          <div className="modal-head"><div><p className="eyebrow">{t("SUPPORT CENTER")}</p><h2 id="help-title">{t("Help & support")}</h2></div><button type="button" className="icon-button" onClick={() => setShowHelp(false)} aria-label={t("Close")}><X size={18} /></button></div>
+          <p className="subheading">{t("Find a quick answer or get help from the Glowing Palm Tree team.")}</p>
+          <section className="help-topic-grid" aria-label={t("Quick help")}>
+            <button type="button" className="help-topic" onClick={() => { setShowHelp(false); setSection("Training"); }}><strong>{t("Workout logging")}</strong><span>{t("Log activities and strength sessions.")}</span></button>
+            <button type="button" className="help-topic" onClick={() => { setShowHelp(false); setSection("Nutrition"); }}><strong>{t("Food and nutrition")}</strong><span>{t("Search foods, log meals, and manage goals.")}</span></button>
+            <button type="button" className="help-topic" onClick={() => { setShowHelp(false); setSection("Routines"); }}><strong>{t("Routines")}</strong><span>{t("Build and edit your training plans.")}</span></button>
+            <button type="button" className="help-topic" onClick={() => { setShowHelp(false); setShowAccount(true); }}><strong>{t("Account and sync")}</strong><span>{t("Sign-in, profile, security, and device sync.")}</span></button>
+          </section>
+          <section className="help-faq">
+            <h3>{t("Common questions")}</h3>
+            <details><summary>{t("How do I sync my phone and PC?")}</summary><p>{t("Sign in with the same account on both devices. Your account entries sync when both devices are online.")}</p></details>
+            <details><summary>{t("Why did saving an entry fail?")}</summary><p>{t("Check your connection first. If the message mentions database setup or permissions, the required Supabase migration must be applied by the app owner.")}</p></details>
+            <details><summary>{t("How do I report a community post or reply?")}</summary><p>{t("Use the report option on the post or reply. For account or safety concerns, contact support.")}</p></details>
+          </section>
+          <section className="help-contact">
+            <div><h3>{t("Still need help?")}</h3><p>{t("Email support with a description of the issue. Please do not include your password.")}</p></div>
+            <a className="primary-button help-email-button" href="mailto:vitorandrade0926@gmail.com?subject=Glowing%20Palm%20Tree%20support">{t("Email support")}</a>
+          </section>
+        </section>
+      </div>}
 
       {showAccount && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowAccount(false); }}>
         <section className="entry-modal account-modal">
