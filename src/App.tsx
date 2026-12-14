@@ -535,6 +535,15 @@ function App() {
     applyFoodShortcut(item);
   }
 
+  function saveCurrentMealShortcut() {
+    const name = title.trim();
+    if (name.length < 2) return;
+    const id = "meal-" + name.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const item: FoodShortcut = { id, name, calories: Number(calories) || 0, protein: Number(protein) || 0, carbs: Number(carbs) || 0, fat: Number(fat) || 0, favorite: true, source: "custom" };
+    setFoodShortcuts((items) => [item, ...items.filter((food) => food.id !== id)].slice(0, 40));
+    setMessage(t("Meal saved to favourites."));
+  }
+
   async function searchFoodDatabase(searchTerm = foodQuery) {
     const query = searchTerm.trim();
     if (query.length < 2) { setFoodResults([]); setFoodSearchLoading(false); return; }
@@ -1005,8 +1014,8 @@ function App() {
           </section>}
           {kind === "Meal" && <section className="food-picker">
             <div className="food-shortcut-groups">
-              {!!foodShortcuts.filter((food) => food.favorite).length && <section><strong>{t("Favourites")}</strong><div>{foodShortcuts.filter((food) => food.favorite).slice(0,6).map((food) => <button type="button" className="food-shortcut" key={food.id} onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button>)}</div></section>}
-              {!!foodShortcuts.length && <section><strong>{t("Recent foods")}</strong><div>{foodShortcuts.slice(0,5).map((food) => <button type="button" className="food-shortcut" key={food.id} onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button>)}</div></section>}
+              {!!foodShortcuts.filter((food) => food.favorite).length && <section><strong>{t("Favourites")}</strong><div>{foodShortcuts.filter((food) => food.favorite).slice(0,6).map((food) => <div className="food-shortcut-card" key={food.id}><button type="button" className="food-shortcut" onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button><button type="button" className="food-favorite-toggle" aria-label={t("Remove from favourites")} onClick={() => toggleFoodFavorite(food)}>★</button></div>)}</div></section>}
+              {!!foodShortcuts.length && <section><strong>{t("Recent foods")}</strong><div>{foodShortcuts.slice(0,5).map((food) => <div className="food-shortcut-card" key={food.id}><button type="button" className="food-shortcut" onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button><button type="button" className="food-favorite-toggle" aria-label={food.favorite ? t("Remove from favourites") : t("Add to favourites")} onClick={() => toggleFoodFavorite(food)}>{food.favorite ? "★" : "☆"}</button></div>)}</div></section>}
             </div>
             <details className="custom-food-builder"><summary>{t("Create a custom food")}</summary><div className="form-two-col"><label>{t("Food name")}<input value={customFoodName} onChange={(event) => setCustomFoodName(event.target.value)} placeholder="e.g. Homemade smoothie" maxLength={100}/></label><label>{t("Calories")}<input type="number" min="0" value={customFoodMacros.calories} onChange={(event) => setCustomFoodMacros((v) => ({...v,calories:event.target.value}))}/></label><label>Protein (g)<input type="number" min="0" step="0.1" value={customFoodMacros.protein} onChange={(event) => setCustomFoodMacros((v) => ({...v,protein:event.target.value}))}/></label><label>Carbs (g)<input type="number" min="0" step="0.1" value={customFoodMacros.carbs} onChange={(event) => setCustomFoodMacros((v) => ({...v,carbs:event.target.value}))}/></label><label>Fat (g)<input type="number" min="0" step="0.1" value={customFoodMacros.fat} onChange={(event) => setCustomFoodMacros((v) => ({...v,fat:event.target.value}))}/></label></div><button type="button" className="secondary-button" disabled={customFoodName.trim().length<2} onClick={saveCustomFood}>Save and log custom food</button></details>
             <div className="food-search-label">Find a food in USDA FoodData Central
@@ -1023,6 +1032,7 @@ function App() {
             <label>Carbs (g)<input type="number" min="0" step="0.1" value={carbs} onChange={(event) => setCarbs(event.target.value)} placeholder="40" /></label>
             <label>Fat (g)<input type="number" min="0" step="0.1" value={fat} onChange={(event) => setFat(event.target.value)} placeholder="15" /></label>
           </div>}
+          {kind === "Meal" && <button type="button" className="secondary-button save-meal-button" disabled={title.trim().length < 2} onClick={saveCurrentMealShortcut}>{t("Save this meal for later")}</button>}
           <label>Notes <span className="optional">{t("(optional)")}</span>
             <textarea value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="Add any useful details" rows={3} />
           </label>
