@@ -380,7 +380,7 @@ button,a,summary{transition:color var(--motion-fast),background-color var(--moti
 
 
 /* Onboarding, richer progress, quick nutrition, rest timer, and account data controls */
-.getting-started{border-color:rgba(48,126,82,.28);background:linear-gradient(135deg,rgba(57,143,93,.09),var(--surface) 72%)}
+.getting-started{margin-bottom:16px;border-color:rgba(48,126,82,.28);background:linear-gradient(135deg,rgba(57,143,93,.09),var(--surface) 72%)}
 .getting-started-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .weekly-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
 .weekly-summary>div,.personal-record-grid>div{display:flex;flex-direction:column;gap:5px;padding:16px;border:1px solid var(--line);border-radius:16px;background:var(--surface-raised)}
