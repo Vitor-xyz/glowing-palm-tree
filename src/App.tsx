@@ -182,6 +182,7 @@ function App() {
   const [restSeconds, setRestSeconds] = useState(90);
   const [restRunning, setRestRunning] = useState(false);
   const [foodShortcuts, setFoodShortcuts] = useState<FoodShortcut[]>(() => { try { return JSON.parse(localStorage.getItem("glowingPalmTree.foodShortcuts.v1") || "[]") as FoodShortcut[]; } catch { return []; } });
+  const [foodShortcutOwnerId, setFoodShortcutOwnerId] = useState<string>("local");
   const [customFoodName, setCustomFoodName] = useState("");
   const [customFoodMacros, setCustomFoodMacros] = useState({ calories: "", protein: "", carbs: "", fat: "" });
   const [bodyMetrics, setBodyMetrics] = useState<BodyMetric[]>(() => { try { return JSON.parse(localStorage.getItem("glowingPalmTree.bodyMetrics.v1") || "[]") as BodyMetric[]; } catch { return []; } });
@@ -305,7 +306,56 @@ function App() {
 
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.theme", theme); } catch { /* local storage unavailable */ } }, [theme]);
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.language", language); } catch { /* local storage unavailable */ } }, [language]);
-  useEffect(() => { try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1", JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ } }, [foodShortcuts]);
+  useEffect(() => {
+    let active = true;
+    if (!user || !supabase) {
+      setFoodShortcutOwnerId("local");
+      try { setFoodShortcuts(JSON.parse(localStorage.getItem("glowingPalmTree.foodShortcuts.v1") || "[]") as FoodShortcut[]); } catch { setFoodShortcuts([]); }
+      return () => { active = false; };
+    }
+    const client = supabase;
+    const ownerId = user.id;
+    setFoodShortcutOwnerId("");
+    const cacheKey = "glowingPalmTree.foodShortcuts.v1." + ownerId;
+    let cached: FoodShortcut[] = [];
+    let local: FoodShortcut[] = [];
+    try { cached = JSON.parse(localStorage.getItem(cacheKey) || "[]") as FoodShortcut[]; } catch { cached = []; }
+    try { local = JSON.parse(localStorage.getItem("glowingPalmTree.foodShortcuts.v1") || "[]") as FoodShortcut[]; } catch { local = []; }
+    setFoodShortcuts(cached);
+    void client.from("saved_food_shortcuts").select("id,name,calories,protein,carbs,fat,favorite,source").eq("user_id", ownerId).order("updated_at", { ascending: false }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setFoodShortcuts(cached.length ? cached : local);
+        setFoodShortcutOwnerId(ownerId);
+        setMessage("Saved foods could not sync. Apply the saved foods migration in Supabase.");
+        return;
+      }
+      const cloud = (data ?? []).map((item) => ({ id: item.id as string, name: item.name as string, calories: Number(item.calories), protein: Number(item.protein), carbs: Number(item.carbs), fat: Number(item.fat), favorite: Boolean(item.favorite), source: item.source as FoodShortcut["source"] }));
+      const merged = [...local, ...cloud].reduce<FoodShortcut[]>((items, item) => {
+        const previous = items.findIndex((saved) => saved.id === item.id);
+        if (previous >= 0) items[previous] = item;
+        else items.push(item);
+        return items;
+      }, []).slice(0, 40);
+      setFoodShortcuts(merged);
+      setFoodShortcutOwnerId(ownerId);
+      try { localStorage.removeItem("glowingPalmTree.foodShortcuts.v1"); } catch { /* local storage unavailable */ }
+    });
+    return () => { active = false; };
+  }, [user?.id]);
+  useEffect(() => {
+    if (user) {
+      if (!supabase || foodShortcutOwnerId !== user.id) return;
+      try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1." + user.id, JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ }
+      if (!foodShortcuts.length) return;
+      void supabase.from("saved_food_shortcuts").upsert(foodShortcuts.map((item) => ({ user_id: user.id, ...item, updated_at: new Date().toISOString() })), { onConflict: "user_id,id" }).then(({ error }) => {
+        if (error) setMessage("Saved foods could not sync. Please try again.");
+      });
+      return;
+    }
+    if (foodShortcutOwnerId !== "local") return;
+    try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1", JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ }
+  }, [foodShortcuts, foodShortcutOwnerId, user?.id]);
   useEffect(() => { if (!user) try { localStorage.setItem("glowingPalmTree.bodyMetrics.v1", JSON.stringify(bodyMetrics)); } catch { /* local storage unavailable */ } }, [bodyMetrics, user?.id]);
   useEffect(() => { if (!restRunning) return; const timer = window.setInterval(() => setRestSeconds((seconds) => { if (seconds <= 1) { setRestRunning(false); return 0; } return seconds - 1; }), 1000); return () => window.clearInterval(timer); }, [restRunning]);
 
@@ -813,7 +863,7 @@ function App() {
     try {
       const { error } = await supabase.functions.invoke("account-delete", { body: { confirm: true } });
       if (error) throw new Error(error.message || "Account deletion failed.");
-      for (const key of ["glowingPalmTree.routines.v1","glowingPalmTree.nutritionGoals.v1","glowingPalmTree.foodShortcuts.v1","glowingPalmTree.bodyMetrics.v1","stride.training.entries.v1"]) localStorage.removeItem(key);
+      for (const key of ["glowingPalmTree.routines.v1","glowingPalmTree.nutritionGoals.v1","glowingPalmTree.foodShortcuts.v1","glowingPalmTree.foodShortcuts.v1." + user.id,"glowingPalmTree.bodyMetrics.v1","stride.training.entries.v1"]) localStorage.removeItem(key);
       setShowAccount(false); window.location.reload();
     } catch (error) { setAccountActionMessage(safeUserError(error, "Could not delete the account.")); }
     finally { setDeletingAccount(false); }
