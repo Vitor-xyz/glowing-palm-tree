@@ -693,6 +693,7 @@ function App() {
 
   async function submitAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (accountMode === "signup" && accountPassword.length < 12) { setMessage("Use a password with at least 12 characters."); return; }
     const success = accountMode === "signin"
       ? await signIn(accountEmail.trim(), accountPassword)
       : await signUp(accountEmail.trim(), accountPassword, accountUsername.trim());
@@ -1164,7 +1165,7 @@ function App() {
           </div> : <form className="account-form" onSubmit={(event) => void submitAccount(event)}>
             <div className="mode-tabs"><button type="button" className={accountMode === "signin" ? "selected" : ""} onClick={() => { setAccountMode("signin"); setMessage(""); }}>{t("Sign in")}</button><button type="button" className={accountMode === "signup" ? "selected" : ""} onClick={() => { setAccountMode("signup"); setMessage(""); }}>{t("Create account")}</button></div>
             <label>{t("Email")}<input type="email" autoComplete="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} required /></label>
-            <label>{t("Password")}<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={8} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
+            <label>{t("Password")}<input type="password" autoComplete={accountMode === "signin" ? "current-password" : "new-password"} minLength={accountMode === "signup" ? 12 : 1} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
             {accountMode === "signup" && <><label>{t("Username")}<input type="text" autoComplete="nickname" minLength={2} maxLength={24} value={accountUsername} onChange={(event) => setAccountUsername(event.target.value)} placeholder="Choose a username" required /></label><p className="subheading">{t("You can add a profile picture later; it’s optional.")}</p><label className="consent-check"><input type="checkbox" checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)} required /><span>{legal.ageCheck}</span></label><label className="consent-check"><input type="checkbox" required /><span>{legal.termsCheck}</span></label></>}
             {message && <p className="form-error">{message}</p>}
             <p className="subheading">{t("Sign in on both devices to see the same training log.")}</p>
