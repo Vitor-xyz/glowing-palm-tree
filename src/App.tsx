@@ -257,6 +257,14 @@ function App() {
   const [foodServings, setFoodServings] = useState("1");
   const foodSearchRequest = useRef(0);
 
+
+  useEffect(() => {
+    if (!gettingStartedDismissed && entries.length > 0) {
+      setGettingStartedDismissed(true);
+      try { localStorage.setItem("glowingPalmTree.gettingStarted.v1", "done"); } catch { /* local onboarding preference is optional */ }
+    }
+  }, [entries.length, gettingStartedDismissed]);
+
   useEffect(() => {
     const libraryOpen = (section === "Exercises" || section === "Routines") && !showForm;
     if ((!libraryOpen && (!showForm || kind !== "Strength")) || activeExerciseDemo) return;
@@ -895,6 +903,13 @@ function App() {
     };
   });
   const maxMinutes = Math.max(30, ...recentDays.map((day) => day.minutes));
+  const recentStrengthVolume = recentDays.map((day) => ({
+    ...day,
+    volume: entries.filter((entry) => entry.date === day.key)
+      .reduce((sum, entry) => sum + (entry.exerciseLogs ?? []).reduce((exerciseTotal, exercise) =>
+        exerciseTotal + exercise.sets.reduce((setTotal, set) => setTotal + set.weightKg * set.reps, 0), 0), 0),
+  }));
+  const maxStrengthVolume = Math.max(1, ...recentStrengthVolume.map((day) => day.volume));
   const exerciseProgress = getExerciseProgress(entries, activeExerciseDemo?.id ?? null);
   const exerciseChartMax = Math.max(1, ...exerciseProgress.points.map((point) => point.bestWeightKg));
   const personalRecords = Array.from(entries.flatMap((entry) => (entry.exerciseLogs ?? []).flatMap((exercise) => exercise.sets.filter((set) => set.weightKg > 0).map((set) => ({ id: exercise.exerciseId, name: exercise.name, weight: set.weightKg, reps: set.reps, date: entry.date }))))
@@ -1057,9 +1072,20 @@ function App() {
                 </div>)}
               </div>
               <p className="subheading">{t("Log workouts to build your personal training history.")}</p>
+              <section className="progress-subsection volume-subsection">
+                <div className="progress-subsection-heading"><h3>{t("Weekly lifting volume")}</h3><span>{t("kg × reps")}</span></div>
+                <div className="chart volume-chart" role="img" aria-label={t("Lifting volume by day for the selected week")}>
+                  {recentStrengthVolume.map((day) => <div className="chart-column" key={day.key}>
+                    <span className="chart-value">{day.volume ? Math.round(day.volume).toLocaleString() : "—"}</span>
+                    <div className="chart-track"><span style={{ height: Math.max(day.volume ? 8 : 0, day.volume / maxStrengthVolume * 100) + "%" }} /></div>
+                    <span className="chart-label">{day.label}</span>
+                  </div>)}
+                </div>
+                {!recentStrengthVolume.some((day) => day.volume > 0) && <p className="subheading">{t("Log weighted sets to see your weekly lifting volume.")}</p>}
+              </section>
               <div className="weekly-summary"><div><small>{t("THIS WEEK")}</small><strong>{recentDays.reduce((sum, day) => sum + day.minutes, 0)} min</strong><span>{t("training time")}</span></div><div><small>{t("WORKOUTS")}</small><strong>{recentDays.reduce((sum, day) => sum + entries.filter((entry) => entry.date === day.key && entry.type !== "Meal").length, 0)}</strong><span>{t("sessions logged")}</span></div><div><small>{t("MEALS")}</small><strong>{recentDays.reduce((sum, day) => sum + entries.filter((entry) => entry.date === day.key && entry.type === "Meal").length, 0)}</strong><span>{t("meals logged")}</span></div></div>
               <section className="progress-subsection"><h3>{t("Personal records")}</h3>{personalRecords.length ? <div className="personal-record-grid">{personalRecords.slice(0,6).map((record) => <div key={record.id}><strong>{record.name}</strong><span>{record.weight} kg · {record.reps} reps</span></div>)}</div> : <p className="subheading">{t("Log exercise sets to see your personal records.")}</p>}</section>
-              <section className="progress-subsection"><h3>{t("Body weight")}</h3><form className="body-weight-form" onSubmit={(event) => void addBodyMetric(event)}><label>{t("Weight (kg)")}<input type="number" min="0.1" max="1000" step="0.1" value={bodyWeightDraft} onChange={(event) => setBodyWeightDraft(event.target.value)} placeholder="e.g. 72.5" required/></label><button className="primary-button" type="submit" disabled={bodyMetricSaving}>{bodyMetricSaving ? t("Saving…") : t("Log weight")}</button></form>{bodyMetrics.length ? <div className="body-weight-history">{bodyMetrics.slice(0,8).map((metric) => <div key={metric.id}><span>{new Date(metric.measured_on + "T12:00:00").toLocaleDateString(languageLocales[language],{day:"numeric",month:"short"})}</span><strong>{metric.weight_kg} kg</strong></div>)}</div> : <p className="subheading">{t("Add a measurement to start your weight history.")}</p>}</section>
+              <section className="progress-subsection"><h3>{t("Body weight")}</h3><form className="body-weight-form" onSubmit={(event) => void addBodyMetric(event)}><label>{t("Weight (kg)")}<input type="number" min="0.1" max="1000" step="0.1" value={bodyWeightDraft} onChange={(event) => setBodyWeightDraft(event.target.value)} placeholder="e.g. 72.5" required/></label><button className="primary-button" type="submit" disabled={bodyMetricSaving}>{bodyMetricSaving ? t("Saving…") : t("Log weight")}</button></form>{bodyMetrics.length ? <div className="body-weight-history">{bodyMetrics.slice(0,8).map((metric) => <div key={metric.id}><span>{new Date(metric.measured_on + "T12:00:00").toLocaleDateString(languageLocales[language],{day:"numeric",month:"short"})}</span><strong>{metric.weight_kg} kg</strong></div>)}</div> : <p className="subheading">{t("Add a measurement to start your weight history.")}</p>}{bodyMetrics.length > 1 && <div className="body-weight-chart" role="img" aria-label={t("Body weight trend")}>{bodyMetrics.slice(0,8).reverse().map((metric) => { const weights = bodyMetrics.slice(0,8).map((item) => item.weight_kg); const minWeight = Math.min(...weights); const maxWeight = Math.max(...weights); const range = Math.max(1, maxWeight - minWeight); return <div className="body-weight-chart-column" key={metric.id} title={metric.weight_kg + " kg"}><span>{metric.weight_kg}</span><i style={{ height: Math.max(8, ((metric.weight_kg - minWeight) / range) * 100) + "%" }} /><small>{metric.measured_on.slice(5)}</small></div>; })}</div>}</section>
             </section>
           ) : (
             <div className="dashboard-grid">
@@ -1111,12 +1137,12 @@ function App() {
                   <div><p className="eyebrow">{t("FUEL & RECOVER")}</p><h2>{t("Nutrition")}</h2></div>
                   <button className="round-arrow" aria-label="Open nutrition" onClick={() => setSection("Nutrition")}><ChevronRight size={17} /></button>
                 </div>
-                <div className="calorie-row"><div><strong>{totalCalories.toLocaleString()}</strong><span> kcal logged</span></div><span className="remaining">{meals.length} meal{meals.length === 1 ? "" : "s"}</span></div>
+                <div className="calorie-row"><div><strong>{totalCalories.toLocaleString()}</strong><span> kcal logged{nutritionGoals.calories ? " / " + nutritionGoals.calories : ""}</span></div><span className="remaining">{meals.length} meal{meals.length === 1 ? "" : "s"}</span></div>
+                {nutritionGoals.calories > 0 && <div className="nutrition-bar" role="progressbar" aria-label={t("Calories")} aria-valuenow={Math.min(totalCalories, nutritionGoals.calories)} aria-valuemin={0} aria-valuemax={nutritionGoals.calories}><span style={{ width: Math.min(100, totalCalories / nutritionGoals.calories * 100) + "%" }} /></div>}
                 <div className="macro-list">
-                  <div className="macro-line"><div><span className="macro-dot protein" />{t("Protein")}</div><strong>{totalProtein} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalProtein, 100) + "%" }} /></div></div>
-                  <div className="macro-line"><div><span className="macro-dot carbs" />{t("Carbs")}</div><strong>{totalCarbs} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalCarbs, 100) + "%" }} /></div></div>
-                  <div className="macro-line"><div><span className="macro-dot fats" />{t("Fat")}</div><strong>{totalFat} <small>g</small></strong><div className="macro-track"><i style={{ width: Math.min(totalFat, 100) + "%" }} /></div></div>
+                  {nutritionGoalMetrics.filter((metric) => metric.key !== "calories").map((metric) => { const goal = nutritionGoals[metric.key]; const percent = goal ? Math.min(100, metric.current / goal * 100) : Math.min(metric.current, 100); const dot = metric.key === "protein" ? "protein" : metric.key === "carbs" ? "carbs" : "fats"; return <div className="macro-line" key={metric.key}><div><span className={"macro-dot " + dot} />{t(metric.label)}</div><strong>{metric.current} <small>g</small></strong><div className="macro-track" role="progressbar" aria-label={t(metric.label)} aria-valuenow={goal ? Math.min(metric.current, goal) : metric.current} aria-valuemin={0} aria-valuemax={goal || 100}><i style={{ width: percent + "%" }} /></div><span className="macro-goal-copy">{goal ? metric.current + " / " + goal + " g" : t("No daily target set")}</span></div>; })}
                 </div>
+                <button className="nutrition-goal-link" onClick={() => setSection("Nutrition")}>{Object.values(nutritionGoals).some(Boolean) ? t("Edit goals") : t("Set daily limits")} <ChevronRight size={14}/></button>
                 {!!Object.keys(micronutrientTotals).length && <details className="micro-totals"><summary>{t("Micronutrient totals")}</summary><div>{Object.entries(micronutrientTotals).sort(([a],[b]) => a.localeCompare(b)).map(([name,value]) => <span key={name}>{name}: {Math.round(value * 100) / 100}</span>)}</div></details>}
                 <button className="nutrition-add" onClick={() => openForm("Meal")}><Plus size={15} /> Log food</button>
               </section>}
@@ -1128,7 +1154,7 @@ function App() {
       </main>
 
       {showForm && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowForm(false); }}>
-        <form className="entry-modal entry-form" onSubmit={(event) => void saveEntry(event)}>
+        <form className={"entry-modal entry-form " + (kind === "Strength" ? "strength-session-modal" : "")} onSubmit={(event) => void saveEntry(event)}>
           <div className="modal-head"><div><p className="eyebrow">{t("QUICK LOG")}</p><h2>{t("Add to your day")}</h2></div><button type="button" className="icon-button" onClick={() => setShowForm(false)} aria-label="Close"><X size={18} /></button></div>
           <label>Entry type
             <select value={kind} onChange={(event) => setKind(event.target.value as EntryKind)}>
@@ -1176,6 +1202,10 @@ function App() {
             {!!foodResults.length && <div className="food-results">{foodResults.map((food) => <button type="button" key={food.fdcId} onClick={() => void chooseFood(food)}><span className="food-result-copy"><strong>{food.description}</strong><span>{food.dataType}{food.brandOwner ? " · " + food.brandOwner : ""}</span></span><span className="food-calories">{food.caloriesPer100g == null ? "—" : Math.round(food.caloriesPer100g)} kcal / 100 g</span></button>)}</div>}
             {selectedFood && <div className="food-selection"><strong>{selectedFood.description}</strong><span>USDA {selectedFood.dataType} · serving {selectedFood.servingAmount} {selectedFood.servingUnit}</span><label>{t("Servings")}<input type="number" min="0" step="0.25" value={foodServings} onChange={(event) => changeFoodServings(event.target.value)} /></label><div className="food-nutrient-preview">{Object.entries(scaleNutrients(selectedFood, Number(foodServings) || 0)).filter(([name]) => !/^(energy|protein|carbohydrate, by difference|total lipid \\(fat\\))/i.test(name)).slice(0, 8).map(([name,value]) => <span key={name}>{name}: {value}</span>)}</div><a href={"https://fdc.nal.usda.gov/food-details/" + selectedFood.fdcId + "/nutrients"} target="_blank" rel="noreferrer">{t("View USDA food record")}</a></div>}
             <p className="food-attribution">Food composition data from <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noreferrer">USDA FoodData Central</a>.</p>
+          </section>}
+          {kind === "Meal" && <section className="meal-goal-preview">
+            <div className="meal-goal-preview-heading"><strong>{t("YOUR DAILY TARGETS")}</strong><button type="button" className="text-button" onClick={() => { setShowForm(false); setSection("Nutrition"); setNutritionGoalsEditing(true); }}>{Object.values(nutritionGoals).some(Boolean) ? t("Edit goals") : t("Set daily limits")}</button></div>
+            <div>{nutritionGoalMetrics.map((metric) => { const draftValue = metric.key === "calories" ? Number(calories) || 0 : metric.key === "protein" ? Number(protein) || 0 : metric.key === "carbs" ? Number(carbs) || 0 : Number(fat) || 0; const projected = metric.current + draftValue; const goal = nutritionGoals[metric.key]; return <span key={metric.key}><small>{t(metric.label)}</small><strong>{projected.toLocaleString()}{goal ? " / " + goal.toLocaleString() : ""} {metric.unit}</strong></span>; })}</div>
           </section>}
           {kind === "Meal" && <div className="form-two-col">
             <label>Calories (kcal)<input type="number" min="0" step="1" value={calories} onChange={(event) => setCalories(event.target.value)} placeholder="450" /></label>
