@@ -137,6 +137,7 @@ export function useTrainingData() {
   }
 
   async function signUp(email: string, password: string, username: string) {
+    if (password.length < 12) { setMessage("Use a password with at least 12 characters."); return false; }
     if (!supabase) {
       setMessage("Add your Supabase project settings to enable account sync.");
       return false;
