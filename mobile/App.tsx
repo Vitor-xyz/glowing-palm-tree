@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, SafeAreaView,
+  Alert, Image, KeyboardAvoidingView, Linking, Modal, Platform, Pressable, SafeAreaView, Share,
   ScrollView, StyleSheet, Text, TextInput, View,
 } from "react-native";
 import { useTrainingData } from "./src/useTrainingData";
@@ -145,7 +145,7 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
 }
 
 export default function App() {
-  const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry } = useTrainingData();
+  const { entries, user, loadingEntries, message, setMessage, localEntriesCount, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry, clearLocalEntries } = useTrainingData();
   const [section, setSection] = useState<Section>("Today");
   const [date, setDate] = useState(localDateKey());
   const [showForm, setShowForm] = useState(false);
@@ -171,6 +171,11 @@ export default function App() {
   const [mfaSetupCode, setMfaSetupCode] = useState("");
   const [mfaSetupBusy, setMfaSetupBusy] = useState(false);
   const [mfaSetupMessage, setMfaSetupMessage] = useState("");
+  const [exportingData, setExportingData] = useState(false);
+  const [accountDataMessage, setAccountDataMessage] = useState("");
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
@@ -595,6 +600,45 @@ export default function App() {
     finally { setMfaGateBusy(false); }
   }
 
+  async function exportAccountData() {
+    setExportingData(true); setAccountDataMessage("");
+    try {
+      const result = {
+        exportedAt: new Date().toISOString(),
+        profile: { username: displayedUsername, email: user?.email ?? null },
+        trainingEntries: entries,
+        savedFoods: foodShortcuts,
+      };
+      const shareResult = await Share.share({
+        title: "Glowing Palm Tree data export",
+        message: JSON.stringify(result, null, 2),
+      });
+      setAccountDataMessage(shareResult.action === Share.dismissedAction ? "Export cancelled." : "Your data is ready to save or share.");
+    } catch (error) {
+      setAccountDataMessage(safeUserError(error, "Could not export your data."));
+    } finally { setExportingData(false); }
+  }
+
+  async function deleteAccountAndData() {
+    if (!supabase || !user || deleteConfirmText !== "DELETE" || deletingAccount) return;
+    setDeletingAccount(true); setAccountDataMessage("");
+    try {
+      const { error } = await supabase.functions.invoke("account-delete", { body: { confirm: true } });
+      if (error) throw error;
+      await clearLocalEntries();
+      await Promise.all([
+        Storage.removeItem("glowingPalmTree.routines.v1"),
+        Storage.removeItem("glowingPalmTree.foodShortcuts.v1"),
+        Storage.removeItem("glowingPalmTree.foodShortcuts.v1." + user.id),
+      ]);
+      setShowAccount(false);
+      await signOut();
+    } catch (error) {
+      setAccountDataMessage(safeUserError(error, "Could not delete the account. Please try again."));
+      setDeleteConfirmOpen(false); setDeleteConfirmText("");
+    } finally { setDeletingAccount(false); }
+  }
+
   async function importLocalData() {
     try {
       await importLocalEntries();
@@ -792,7 +836,10 @@ export default function App() {
           <View style={styles.modalHeader}><View><Text style={styles.kicker}>PHONE + PC</Text><Text style={styles.modalTitle}>Account & sync</Text></View><Pressable onPress={() => setShowAccount(false)} accessibilityLabel="Close account settings"><Text style={styles.close}>×</Text></Pressable></View>
           <ScrollView style={{ maxHeight: "82%" }} keyboardShouldPersistTaps="handled">
           {!isSupabaseConfigured ? <View style={styles.notice}><Text style={styles.noticeTitle}>Local mode is active</Text><Text style={styles.noticeText}>Entries save on this phone. Add your Supabase project settings to enable shared accounts and sync.</Text></View>
-          : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<View style={styles.mfaMobilePanel}><Text style={styles.noticeTitle}>Two-step sign-in</Text><Text style={styles.noticeText}>Protect this account with an authenticator app. This is enforced on your phone and PC after setup.</Text>{!mfaFactors.length && !mfaEnrollment && <Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void startMfaEnrollment()}><Text style={styles.signOutText}>{mfaSetupBusy ? "Setting up…" : "Set up authenticator"}</Text></Pressable>}{mfaFactors.map((factor) => <View key={factor.id} style={styles.mfaMobileRow}><Text style={styles.noticeText}>{factor.friendlyName} · Enabled</Text><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void removeMfaFactor(factor.id)}><Text style={styles.signOutText}>Remove</Text></Pressable></View>)}{mfaEnrollment && <View style={styles.mfaMobilePanel}><Text style={styles.noticeText}>In your authenticator app, choose manual setup and enter this key:</Text><Text selectable style={styles.mfaSecret}>{mfaEnrollment.secret}</Text><TextInput style={styles.input} keyboardType="number-pad" textContentType="oneTimeCode" value={mfaSetupCode} onChangeText={(value) => setMfaSetupCode(value.replace(/\\D/g, "").slice(0,8))} placeholder="Authenticator code" /><Pressable style={styles.saveButton} disabled={mfaSetupBusy || mfaSetupCode.length < 6} onPress={() => void verifyMfaEnrollment()}><Text style={styles.saveText}>{mfaSetupBusy ? "Verifying…" : "Verify and enable"}</Text></Pressable><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => {setMfaEnrollment(null);setMfaSetupCode("");}}><Text style={styles.signOutText}>Cancel setup</Text></Pressable></View>}{!!mfaSetupMessage && <Text style={styles.errorText}>{mfaSetupMessage}</Text>}</View><Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
+          : user ? <View style={styles.notice}><View style={styles.profileRow}>{profileAvatarUrl ? <Image source={{ uri: profileAvatarUrl }} style={styles.profileImage} /> : <View style={styles.profileFallback}><Text style={styles.profileFallbackText}>{displayedUsername.slice(0, 1).toUpperCase()}</Text></View>}<View><Text style={styles.noticeTitle}>{displayedUsername}</Text><Text style={styles.noticeText}>Synced account</Text></View></View><Text style={styles.noticeText}>Local phone entries stay here until you import them.</Text>{!!message && <Text style={styles.errorText}>{message}</Text>}{localEntriesCount > 0 && <Pressable style={styles.signOutButton} onPress={() => void importLocalData()}><Text style={styles.signOutText}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</Text></Pressable>}<View style={styles.mfaMobilePanel}><Text style={styles.noticeTitle}>Two-step sign-in</Text><Text style={styles.noticeText}>Protect this account with an authenticator app. This is enforced on your phone and PC after setup.</Text>{!mfaFactors.length && !mfaEnrollment && <Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void startMfaEnrollment()}><Text style={styles.signOutText}>{mfaSetupBusy ? "Setting up…" : "Set up authenticator"}</Text></Pressable>}{mfaFactors.map((factor) => <View key={factor.id} style={styles.mfaMobileRow}><Text style={styles.noticeText}>{factor.friendlyName} · Enabled</Text><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => void removeMfaFactor(factor.id)}><Text style={styles.signOutText}>Remove</Text></Pressable></View>)}{mfaEnrollment && <View style={styles.mfaMobilePanel}><Text style={styles.noticeText}>In your authenticator app, choose manual setup and enter this key:</Text><Text selectable style={styles.mfaSecret}>{mfaEnrollment.secret}</Text><TextInput style={styles.input} keyboardType="number-pad" textContentType="oneTimeCode" value={mfaSetupCode} onChangeText={(value) => setMfaSetupCode(value.replace(/\\D/g, "").slice(0,8))} placeholder="Authenticator code" /><Pressable style={styles.saveButton} disabled={mfaSetupBusy || mfaSetupCode.length < 6} onPress={() => void verifyMfaEnrollment()}><Text style={styles.saveText}>{mfaSetupBusy ? "Verifying…" : "Verify and enable"}</Text></Pressable><Pressable style={styles.signOutButton} disabled={mfaSetupBusy} onPress={() => {setMfaEnrollment(null);setMfaSetupCode("");}}><Text style={styles.signOutText}>Cancel setup</Text></Pressable></View>}{!!mfaSetupMessage && <Text style={styles.errorText}>{mfaSetupMessage}</Text>}</View>
+            <View style={styles.mfaMobilePanel}><Text style={styles.noticeTitle}>Your data</Text><Text style={styles.noticeText}>Export a copy of your training log and saved foods, or permanently delete your account and synced data.</Text><Pressable style={styles.signOutButton} disabled={exportingData} onPress={() => void exportAccountData()}><Text style={styles.signOutText}>{exportingData ? "Preparing export…" : "Export my data"}</Text></Pressable>{!!accountDataMessage && <Text style={styles.errorText} accessibilityRole="alert">{accountDataMessage}</Text>}</View>
+            <View style={styles.mfaMobilePanel}><Text style={styles.noticeTitle}>Delete account</Text>{!deleteConfirmOpen ? <Pressable style={styles.signOutButton} onPress={() => {setDeleteConfirmOpen(true);setDeleteConfirmText("");setAccountDataMessage("");}}><Text style={styles.signOutText}>Start account deletion</Text></Pressable> : <><Text style={styles.noticeText}>This permanently deletes your account and synced data. Type DELETE to confirm.</Text><TextInput style={styles.input} value={deleteConfirmText} onChangeText={setDeleteConfirmText} autoCapitalize="characters" autoCorrect={false} placeholder="Type DELETE" accessibilityLabel="Type DELETE to confirm account deletion" /><Pressable style={styles.saveButton} disabled={deleteConfirmText !== "DELETE" || deletingAccount} onPress={() => void deleteAccountAndData()}><Text style={styles.saveText}>{deletingAccount ? "Deleting…" : "Permanently delete"}</Text></Pressable><Pressable style={styles.signOutButton} disabled={deletingAccount} onPress={() => {setDeleteConfirmOpen(false);setDeleteConfirmText("");}}><Text style={styles.signOutText}>Cancel</Text></Pressable></>}</View>
+            <Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable></View>
           : <View>
             <View style={styles.modeTabs}><Pressable onPress={() => setAccountMode("signin")} style={[styles.modeTab, accountMode === "signin" && styles.modeSelected]}><Text style={styles.modeText}>Sign in</Text></Pressable><Pressable onPress={() => setAccountMode("signup")} style={[styles.modeTab, accountMode === "signup" && styles.modeSelected]}><Text style={styles.modeText}>Create account</Text></Pressable></View>
             <Field label="EMAIL" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" />
