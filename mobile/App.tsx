@@ -445,6 +445,7 @@ export default function App() {
   async function submitAccount() {
     if (accountSubmitting) return;
     if (!email.trim() || !password) { setMessage("Enter your email and password."); return; }
+    if (accountMode === "signup" && password.length < 12) { setMessage("Use a password with at least 12 characters."); return; }
     if (accountMode === "signup" && (accountUsername.trim().length < 2 || accountUsername.trim().length > 24)) { setMessage("Choose a username between 2 and 24 characters."); return; }
     if (accountMode === "signup" && (!ageConfirmed || !termsAccepted)) { setMessage("Confirm your age and accept the privacy and community terms to create an account."); return; }
     setAccountSubmitting(true);
