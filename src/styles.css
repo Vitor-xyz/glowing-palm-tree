@@ -439,3 +439,18 @@ button,a,summary{transition:color var(--motion-fast),background-color var(--moti
 .food-favorite-toggle{align-self:center;min-width:38px;min-height:38px;border:0;border-radius:10px;background:transparent;color:#a47719;font-size:20px;cursor:pointer}
 .food-favorite-toggle:hover{background:rgba(164,119,25,.1)}
 .save-meal-button{justify-self:start;margin:0 0 14px}
+
+.mfa-gate{min-height:100vh;display:grid;place-items:center;padding:24px;background:#f4f3ed;color:#263a31}
+.mfa-gate.theme-dark{background:#101612;color:#e5ece7}
+.mfa-gate-card{width:min(100%,480px);padding:30px;border:1px solid rgba(64,92,76,.18);border-radius:24px;background:#fff;box-shadow:0 24px 70px rgba(20,50,32,.16)}
+.mfa-gate.theme-dark .mfa-gate-card{background:#1a221e;border-color:#323d36}
+.mfa-gate-card h1{margin:0 0 12px;font-size:30px}
+.mfa-gate-card form{display:grid;gap:14px}
+.mfa-gate-card form p{margin:0;color:#66746b}
+.mfa-gate.theme-dark .mfa-gate-card form p{color:#b8c5bc}
+.mfa-gate-card>button{margin-top:12px}
+.mfa-settings .mfa-enrollment{display:grid;gap:12px}
+.mfa-enrollment img{width:min(100%,240px);aspect-ratio:1;object-fit:contain;padding:12px;border-radius:12px;background:#fff}
+.mfa-enrollment code{overflow-wrap:anywhere}
+.mfa-enrollment label{display:grid;gap:6px}
+.mfa-factor-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
