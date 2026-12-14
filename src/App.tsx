@@ -517,6 +517,24 @@ function App() {
     }));
   }
 
+  function toggleFoodFavorite(food: FoodShortcut) {
+    setFoodShortcuts((items) => items.map((item) => item.id === food.id ? { ...item, favorite: !item.favorite } : item));
+  }
+
+  function applyFoodShortcut(food: FoodShortcut) {
+    setTitle(food.name); setCalories(String(food.calories)); setProtein(String(food.protein));
+    setCarbs(String(food.carbs)); setFat(String(food.fat)); setSelectedFood(null);
+    setFoodQuery(""); setFoodResults([]);
+  }
+
+  function saveCustomFood() {
+    if (customFoodName.trim().length < 2) return;
+    const item: FoodShortcut = { id: "custom-" + crypto.randomUUID(), name: customFoodName.trim(), calories: Number(customFoodMacros.calories) || 0, protein: Number(customFoodMacros.protein) || 0, carbs: Number(customFoodMacros.carbs) || 0, fat: Number(customFoodMacros.fat) || 0, favorite: true, source: "custom" };
+    setFoodShortcuts((items) => [item, ...items.filter((food) => food.id !== item.id)].slice(0, 40));
+    setCustomFoodName(""); setCustomFoodMacros({ calories: "", protein: "", carbs: "", fat: "" });
+    applyFoodShortcut(item);
+  }
+
   async function searchFoodDatabase(searchTerm = foodQuery) {
     const query = searchTerm.trim();
     if (query.length < 2) { setFoodResults([]); setFoodSearchLoading(false); return; }
@@ -538,6 +556,8 @@ function App() {
       const detail = await getFoodDetail(food.fdcId);
       setSelectedFood(detail); setFoodServings("1"); setFoodResults([]);
       setTitle(detail.description);
+      const shortcut: FoodShortcut = { id: "usda-" + detail.fdcId, name: detail.description, calories: Math.round(getFoodNutrient(detail, 1008, "Energy") * detail.servingAmount / detail.basisAmount), protein: Math.round(getFoodNutrient(detail, 1003, "Protein") * detail.servingAmount / detail.basisAmount * 10) / 10, carbs: Math.round(getFoodNutrient(detail, 1005, "Carbohydrate, by difference") * detail.servingAmount / detail.basisAmount * 10) / 10, fat: Math.round(getFoodNutrient(detail, 1004, "Total lipid (fat)") * detail.servingAmount / detail.basisAmount * 10) / 10, favorite: foodShortcuts.some((item) => item.id === "usda-" + detail.fdcId && item.favorite), source: "usda" };
+      setFoodShortcuts((items) => [shortcut, ...items.filter((item) => item.id !== shortcut.id)].slice(0, 40));
       const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(detail, id, fallback) * detail.servingAmount / detail.basisAmount * 10) / 10;
       setCalories(String(Math.round(macro(1008, "Energy"))));
       setProtein(String(macro(1003, "Protein")));
@@ -638,6 +658,59 @@ function App() {
       ? await signIn(accountEmail.trim(), accountPassword)
       : await signUp(accountEmail.trim(), accountPassword, accountUsername.trim());
     if (success && accountMode === "signin") setShowAccount(false);
+  }
+
+  async function addBodyMetric(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const weight = Number(bodyWeightDraft);
+    if (!Number.isFinite(weight) || weight <= 0 || weight > 1000) return;
+    setBodyMetricSaving(true);
+    try {
+      const metric: BodyMetric = { id: crypto.randomUUID(), measured_on: selectedDate, weight_kg: weight, note: "" };
+      if (user && supabase) {
+        const { data, error } = await supabase.from("body_metrics").insert({ user_id: user.id, measured_on: selectedDate, weight_kg: weight }).select("id,measured_on,weight_kg,note").single();
+        if (error) throw new Error(error.message);
+        setBodyMetrics((items) => [{ ...metric, id: data.id as string }, ...items]);
+      } else setBodyMetrics((items) => [{ ...metric, id: "local-" + metric.id }, ...items]);
+      setBodyWeightDraft("");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save this measurement."); }
+    finally { setBodyMetricSaving(false); }
+  }
+
+  async function exportAccountData() {
+    setExportingData(true); setAccountActionMessage("");
+    try {
+      const result: Record<string, unknown> = {
+        exportedAt: new Date().toISOString(), profile: user ? { username: displayedName, email: user.email } : { mode: "local" },
+        trainingEntries: entries, routines, nutritionGoals, bodyMetrics, savedFoods: foodShortcuts,
+      };
+      if (user && supabase) {
+        const queries = await Promise.all([
+          supabase.from("community_posts").select("id,post_type,body,created_at,status").eq("user_id", user.id),
+          supabase.from("community_comments").select("id,post_id,body,created_at").eq("user_id", user.id),
+          supabase.from("community_reports").select("id,post_id,comment_id,reason,created_at,status").eq("reporter_id", user.id),
+        ]);
+        if (queries.some((query) => query.error)) throw new Error("Some community data could not be included. Please try again.");
+        result.community = { posts: queries[0].data ?? [], replies: queries[1].data ?? [], reports: queries[2].data ?? [] };
+      }
+      const blob = new Blob([JSON.stringify(result, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = "glowing-palm-tree-data-" + localDateKey() + ".json"; anchor.click(); URL.revokeObjectURL(url);
+      setAccountActionMessage("Your data export has been downloaded.");
+    } catch (error) { setAccountActionMessage(error instanceof Error ? error.message : "Could not export your data."); }
+    finally { setExportingData(false); }
+  }
+
+  async function deleteAccountAndData() {
+    if (!supabase || !user || deleteConfirmText !== "DELETE") return;
+    setDeletingAccount(true); setAccountActionMessage("");
+    try {
+      const { error } = await supabase.functions.invoke("account-delete", { body: { confirm: true } });
+      if (error) throw new Error(error.message || "Account deletion failed.");
+      for (const key of ["glowingPalmTree.routines.v1","glowingPalmTree.nutritionGoals.v1","glowingPalmTree.foodShortcuts.v1","glowingPalmTree.bodyMetrics.v1","stride.training.entries.v1"]) localStorage.removeItem(key);
+      setShowAccount(false); window.location.reload();
+    } catch (error) { setAccountActionMessage(error instanceof Error ? error.message : "Could not delete the account."); }
+    finally { setDeletingAccount(false); }
   }
 
   async function importLocalData() {
