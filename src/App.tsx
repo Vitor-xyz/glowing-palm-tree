@@ -741,6 +741,9 @@ function App() {
   const maxMinutes = Math.max(30, ...recentDays.map((day) => day.minutes));
   const exerciseProgress = getExerciseProgress(entries, activeExerciseDemo?.id ?? null);
   const exerciseChartMax = Math.max(1, ...exerciseProgress.points.map((point) => point.bestWeightKg));
+  const personalRecords = Array.from(entries.flatMap((entry) => (entry.exerciseLogs ?? []).flatMap((exercise) => exercise.sets.filter((set) => set.weightKg > 0).map((set) => ({ id: exercise.exerciseId, name: exercise.name, weight: set.weightKg, reps: set.reps, date: entry.date }))))
+    .reduce((records, record) => { const current = records.get(record.id); if (!current || record.weight > current.weight) records.set(record.id, record); return records; }, new Map<string, { id: string; name: string; weight: number; reps: number; date: string }>()).values())
+    .sort((left, right) => right.weight - left.weight);
   async function unblockCommunityMember(blockedId: string) {
     if (!user || !supabase) return;
     setBlockedMembersLoading(true);
