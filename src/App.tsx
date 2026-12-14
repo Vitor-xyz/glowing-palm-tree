@@ -707,17 +707,17 @@ function App() {
           {section !== "Progress" && section !== "Exercises" && section !== "Community" && <section className="stats-grid" aria-label="Selected day's summary">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon mint"><Activity size={18} /></span><span className="stat-label">{t("TRAINING TIME")}</span></div>
-              <div className="stat-number">{minutesLabel(totalMinutes)}</div>
+              <div className="stat-number number-pop" key={totalMinutes}>{minutesLabel(totalMinutes)}</div>
               <div className="stat-foot"><span className="positive">{workouts.length} workout{workouts.length === 1 ? "" : "s"}</span><span>{selectedDate === localDateKey() ? "today" : "selected day"}</span></div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon peach"><Flame size={18} /></span><span className="stat-label">{t("ENERGY IN")}</span></div>
-              <div className="stat-number">{totalCalories.toLocaleString()} <small>kcal</small></div>
+              <div className="stat-number number-pop" key={totalCalories}>{totalCalories.toLocaleString()} <small>kcal</small></div>
               <div className="stat-foot"><span>{meals.length} meal{meals.length === 1 ? "" : "s"} logged</span><span>{t("selected day")}</span></div>
             </article>
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon lavender"><Dumbbell size={18} /></span><span className="stat-label">{t("NUTRIENTS")}</span></div>
-              <div className="stat-number">{totalProtein} <small>g protein</small></div>
+              <div className="stat-number number-pop" key={totalProtein}>{totalProtein} <small>g protein</small></div>
               <div className="stat-foot"><span>{totalCarbs} g carbs</span><span>{totalFat} g fat</span></div>
             </article>
           </section>}
