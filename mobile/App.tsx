@@ -159,6 +159,12 @@ export default function App() {
   const legal = getLegalCopy("en");
   const [profileUsername, setProfileUsername] = useState("");
   const [profileAvatarUrl, setProfileAvatarUrl] = useState("");
+  const [mfaCheckedUserId, setMfaCheckedUserId] = useState<string | null>(null);
+  const [mfaGateRequired, setMfaGateRequired] = useState(false);
+  const [mfaGateCode, setMfaGateCode] = useState("");
+  const [mfaGateBusy, setMfaGateBusy] = useState(false);
+  const [mfaGateMessage, setMfaGateMessage] = useState("");
+  const [mfaCheckRetry, setMfaCheckRetry] = useState(0);
   const [formError, setFormError] = useState("");
   const [kind, setKind] = useState<EntryKind>("Strength");
   const [title, setTitle] = useState("");
@@ -205,6 +211,19 @@ export default function App() {
   }, [foodQuery, showForm, kind, selectedFood]);
 
   const displayedUsername = profileUsername || user?.email?.split("@")[0] || "Athlete";
+
+  useEffect(() => {
+    if (!user || !supabase) { setMfaCheckedUserId(null); setMfaGateRequired(false); setMfaGateMessage(""); return; }
+    let active = true;
+    setMfaGateMessage("");
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setMfaGateMessage("Could not verify sign-in security. Check your connection and retry."); return; }
+      setMfaGateRequired(data.nextLevel === "aal2" && data.currentLevel !== "aal2");
+      setMfaCheckedUserId(user.id);
+    });
+    return () => { active = false; };
+  }, [user?.id, mfaCheckRetry]);
 
   useEffect(() => {
     let active = true;
@@ -442,6 +461,23 @@ export default function App() {
     }
   }
 
+  async function verifyMfaSignIn() {
+    if (!supabase || !/^\\d{6,8}$/.test(mfaGateCode.trim())) return;
+    setMfaGateBusy(true); setMfaGateMessage("");
+    try {
+      const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      const factor = factors.totp.find((item) => item.status === "verified");
+      if (!factor) throw new Error("No verified authenticator.");
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor.id });
+      if (challengeError) throw challengeError;
+      const { error } = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code: mfaGateCode.trim() });
+      if (error) throw error;
+      setMfaGateRequired(false); setMfaGateCode(""); setMfaCheckedUserId(user?.id ?? null);
+    } catch { setMfaGateMessage("That code could not be verified. Check your authenticator and try again."); }
+    finally { setMfaGateBusy(false); }
+  }
+
   async function importLocalData() {
     try {
       await importLocalEntries();
@@ -655,6 +691,15 @@ export default function App() {
             <Text style={styles.noticeText}>{legal.healthNote}</Text>
           </View>
           </ScrollView>
+        </View></View>
+      </Modal>
+      <Modal visible={!!user && (mfaCheckedUserId !== user.id || mfaGateRequired || !!mfaGateMessage)} transparent animationType="fade" onRequestClose={() => void signOut()}>
+        <View style={styles.modalShade}><View style={styles.accountCard}>
+          <Text style={styles.kicker}>ACCOUNT SECURITY</Text>
+          <Text style={styles.modalTitle}>{mfaGateRequired ? "Verify it’s you" : "Checking account security…"}</Text>
+          {mfaGateRequired ? <><Text style={styles.helper}>Enter the code from your authenticator app to continue.</Text><TextInput style={styles.input} keyboardType="number-pad" textContentType="oneTimeCode" value={mfaGateCode} onChangeText={(value) => setMfaGateCode(value.replace(/\\D/g, "").slice(0,8))} placeholder="Authenticator code" /><Pressable style={styles.saveButton} disabled={mfaGateBusy || mfaGateCode.length < 6} onPress={() => void verifyMfaSignIn()}><Text style={styles.saveText}>{mfaGateBusy ? "Verifying…" : "Verify and continue"}</Text></Pressable></> : <Text style={styles.helper}>Checking your sign-in security before loading account data.</Text>}
+          {!!mfaGateMessage && <View><Text style={styles.errorText}>{mfaGateMessage}</Text><Pressable onPress={() => {setMfaCheckedUserId(null);setMfaGateMessage("");setMfaCheckRetry((value) => value + 1);}}><Text style={styles.legalLink}>Retry security check</Text></Pressable></View>}
+          <Pressable style={styles.signOutButton} onPress={() => void signOut()}><Text style={styles.signOutText}>Sign out</Text></Pressable>
         </View></View>
       </Modal>
     </SafeAreaView>
