@@ -7,6 +7,7 @@ import { useTrainingData } from "./src/useTrainingData";
 import { VideoView, useVideoPlayer } from "expo-video";
 import { isSupabaseConfigured, supabase, Storage } from "./src/supabase";
 import { getLegalCopy } from "../src/lib/legalCopy";
+import { safeUserError } from "../src/lib/safeUserError";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet, NewEntry } from "./src/types";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./src/foodDataCentral";
 import { getExerciseDemo, searchExerciseDemos, type ExerciseDemo, type ExerciseSearchResult } from "./src/exerciseData";
@@ -83,7 +84,7 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
           const saved = await Storage.getItem("glowingPalmTree.routines.v1");
           if (active) { setRoutines(saved ? JSON.parse(saved) as TrainingRoutine[] : []); setReady(true); }
         }
-      } catch (error) { if (active) { setReady(true); Alert.alert("Routines unavailable", error instanceof Error ? error.message : "Could not load routines."); } }
+      } catch (error) { if (active) { setReady(true); Alert.alert("Routines unavailable", safeUserError(error, "Could not load routines.")); } }
     };
     void load();
     return () => { active = false; };
@@ -115,14 +116,14 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
         routine = { id:data.id as string,name:data.name as string,split:data.split as string,exercises:data.exercises as RoutineExercise[] };
       }
       setRoutines(current => [routine,...current]); setEditing(false); setName(""); setDraft([]);
-    } catch (error) { Alert.alert("Could not save routine", error instanceof Error ? error.message : "Please try again."); }
+    } catch (error) { Alert.alert("Could not save routine", safeUserError(error, "Please try again.")); }
     finally { setSaving(false); }
   }
   async function remove(routine: TrainingRoutine) {
     try {
       if (userId && supabase) { const { error } = await supabase.from("training_routines").delete().eq("id",routine.id); if (error) throw error; }
       setRoutines(current => current.filter(item => item.id !== routine.id));
-    } catch (error) { Alert.alert("Could not delete routine", error instanceof Error ? error.message : "Please try again."); }
+    } catch (error) { Alert.alert("Could not delete routine", safeUserError(error, "Please try again.")); }
   }
   return <View style={styles.card}>
     <View style={styles.cardHeader}><View><Text style={styles.kicker}>BUILD YOUR TRAINING SPLIT</Text><Text style={styles.cardTitle}>Routines</Text></View><Pressable onPress={()=>{setName("");setSplit("Custom");setDraft([]);setQuery("");setEditing(true);}}><Text style={styles.link}>＋ Create</Text></Pressable></View>
@@ -282,7 +283,7 @@ export default function App() {
       const results = await searchExerciseDemos(query);
       if (requestId === exerciseSearchRequest.current) setExerciseResults(results);
     } catch (error) {
-      if (requestId === exerciseSearchRequest.current) setFormError(error instanceof Error ? error.message : "Exercise search failed.");
+      if (requestId === exerciseSearchRequest.current) setFormError(safeUserError(error, "Exercise search failed."));
     } finally {
       if (requestId === exerciseSearchRequest.current) setExerciseLoading(false);
     }
@@ -294,7 +295,7 @@ export default function App() {
     try {
       setActiveExerciseDemo(await getExerciseDemo(exercise.id));
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not load the exercise demonstration.");
+      setFormError(safeUserError(error, "Could not load the exercise demonstration."));
     } finally {
       setExerciseLoading(false);
     }
@@ -352,7 +353,7 @@ export default function App() {
       const results = await searchFoods(query);
       if (requestId === foodSearchRequest.current) setFoodResults(results);
     } catch (error) {
-      if (requestId === foodSearchRequest.current) setFormError(error instanceof Error ? error.message : "Food search failed.");
+      if (requestId === foodSearchRequest.current) setFormError(safeUserError(error, "Food search failed."));
     } finally {
       if (requestId === foodSearchRequest.current) setFoodSearchLoading(false);
     }
@@ -368,7 +369,7 @@ export default function App() {
       setProtein(String(macro(1003, "Protein")));
       setCarbs(String(macro(1005, "Carbohydrate, by difference")));
       setFat(String(macro(1004, "Total lipid (fat)")));
-    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not load food nutrients."); }
+    } catch (error) { setFormError(safeUserError(error, "Could not load food nutrients.")); }
     finally { setFoodSearchLoading(false); }
   }
 
@@ -411,7 +412,7 @@ export default function App() {
       setShowForm(false);
       setSection(kind === "Meal" ? "Nutrition" : "Today");
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "The entry could not be saved.");
+      setFormError(safeUserError(error, "The entry could not be saved."));
     }
   }
 
@@ -435,7 +436,7 @@ export default function App() {
         : await signUp(email.trim(), password, accountUsername.trim());
       if (ok && accountMode === "signin") setShowAccount(false);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The account request failed. Check your connection and try again.");
+      setMessage(safeUserError(error, "The account request failed. Check your connection and try again."));
     } finally {
       setAccountSubmitting(false);
     }
@@ -445,7 +446,7 @@ export default function App() {
     try {
       await importLocalEntries();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not import local entries.");
+      setMessage(safeUserError(error, "Could not import local entries."));
     }
   }
 
