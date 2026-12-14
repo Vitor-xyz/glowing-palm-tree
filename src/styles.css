@@ -433,3 +433,9 @@ button,a,summary{transition:color var(--motion-fast),background-color var(--moti
 .app-shell.theme-dark .weekly-summary>div strong,.app-shell.theme-dark .personal-record-grid>div strong,.app-shell.theme-dark .progress-subsection h3,.app-shell.theme-dark .food-shortcut-groups section>strong,.app-shell.theme-dark .custom-food-builder summary,.app-shell.theme-dark .account-data-actions h3,.app-shell.theme-dark .delete-confirm-panel label,.app-shell.theme-dark .rest-timer strong{color:#e5ece7}
 .app-shell.theme-dark .weekly-summary span,.app-shell.theme-dark .personal-record-grid span,.app-shell.theme-dark .food-shortcut span,.app-shell.theme-dark .body-weight-history span{color:#b8c5bc}
 .app-shell.theme-dark .rest-timer>div:first-child span{color:#91d5a8}
+
+.food-shortcut-card{display:flex;align-items:stretch;gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface-raised)}
+.food-shortcut-card .food-shortcut{border:0;background:transparent;flex:1;min-width:0}
+.food-favorite-toggle{align-self:center;min-width:38px;min-height:38px;border:0;border-radius:10px;background:transparent;color:#a47719;font-size:20px;cursor:pointer}
+.food-favorite-toggle:hover{background:rgba(164,119,25,.1)}
+.save-meal-button{justify-self:start;margin:0 0 14px}
