@@ -130,7 +130,7 @@ function RoutineScreen({ userId, onStart }: { userId: string | null; onStart: (r
     <Text style={styles.helper}>Save your go-to workouts, then log the sets you complete.</Text>
     {editing && <View style={styles.routineBuilder}>
       <Text style={styles.fieldLabel}>ROUTINE NAME</Text><TextInput style={styles.input} value={name} onChangeText={setName} placeholder="e.g. Push A" maxLength={80}/>
-      <Text style={styles.fieldLabel}>SPLIT</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{splits.map(item=><Pressable key={item} style={[styles.exerciseFilterChip,split===item&&styles.exerciseFilterChipActive]} onPress={()=>{setSplit(item);if(!name.trim()&&item!=="Custom")setName(item);}}><Text style={[styles.exerciseFilterText,split===item&&styles.exerciseFilterTextActive]}>{item}</Text></Pressable>)}</ScrollView>
+      <Text style={styles.fieldLabel}>SPLIT</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.exerciseFilterScroll}>{splits.map(item=><Pressable key={item} style={[styles.exerciseFilterChip,split===item&&styles.exerciseFilterChipActive]} onPress={()=>{setSplit(item);if(!name.trim()&&item!=="Custom")setName(item);}}><Text style={[styles.exerciseFilterText,false]}>{item}</Text></Pressable>)}</ScrollView>
       <Text style={styles.fieldLabel}>FIND EXERCISES</Text><TextInput style={styles.input} value={query} onChangeText={setQuery} placeholder="Search exercises" autoCapitalize="none"/>
       {loading&&<Text style={styles.foodResultMeta}>Searching exercises…</Text>}
       {results.slice(0,8).map(item=>{const added=draft.some(x=>x.exerciseId===item.id);return <View key={item.id} style={styles.foodResult}><View style={styles.foodResultCopy}><Text style={styles.foodResultTitle}>{item.name}</Text><Text style={styles.foodResultMeta}>{[(item.primaryMuscles??[]).join(", ")||item.target,item.equipment].filter(Boolean).join(" · ")}</Text></View><Pressable disabled={added} onPress={()=>setDraft(current=>[...current,{exerciseId:item.id,name:item.name,target:(item.primaryMuscles??[]).join(", ")||item.target||null,equipment:item.equipment??null,plannedSets:3,plannedReps:8}])}><Text style={styles.link}>{added?"Added":"+ Add"}</Text></Pressable></View>})}
@@ -498,7 +498,7 @@ export default function App() {
       setMfaEnrollment(null); setMfaSetupCode(""); setMfaSetupMessage("Two-step sign-in is enabled.");
       setMfaCheckedUserId(user?.id ?? null);
       const { data } = await supabase.auth.mfa.listFactors();
-      setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name ?? "Authenticator app" })));
+      if (data) setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name ?? "Authenticator app" })));
     } catch { setMfaSetupMessage("That code could not be verified. Check your authenticator and try again."); }
     finally { setMfaSetupBusy(false); }
   }
