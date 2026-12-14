@@ -38,6 +38,7 @@ type TrainingRoutine = { id: string; name: string; split: string; exercises: Rou
 type ExerciseSetDraft = { weight: string; reps: string };
 type WorkoutExerciseDraft = { exerciseId: string; name: string; target: string | null; equipment: string | null; sets: ExerciseSetDraft[] };
 type ExerciseSession = { entry: Entry; exercise: ExerciseLog };
+type FoodShortcut = { id: string; name: string; calories: number; protein: number; carbs: number; fat: number; favorite: boolean; source: "usda" | "custom" };
 
 function getExerciseProgress(entries: Entry[], exerciseId: string | null) {
   const sessions: ExerciseSession[] = exerciseId ? entries.flatMap((entry) => (entry.exerciseLogs ?? [])
@@ -196,6 +197,8 @@ export default function App() {
   const [foodSearchLoading, setFoodSearchLoading] = useState(false);
   const [selectedFood, setSelectedFood] = useState<FoodDetail | null>(null);
   const [foodServings, setFoodServings] = useState("1");
+  const [foodShortcuts, setFoodShortcuts] = useState<FoodShortcut[]>([]);
+  const [foodShortcutsOwnerId, setFoodShortcutsOwnerId] = useState<string>("local");
   const foodSearchRequest = useRef(0);
 
   useEffect(() => {
@@ -214,6 +217,45 @@ export default function App() {
     const timer = setTimeout(() => { void searchFoodDatabase(query); }, 350);
     return () => { clearTimeout(timer); foodSearchRequest.current += 1; };
   }, [foodQuery, showForm, kind, selectedFood]);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || !supabase) {
+      setFoodShortcutsOwnerId("local");
+      void Storage.getItem("glowingPalmTree.foodShortcuts.v1").then((saved) => {
+        if (active) setFoodShortcuts(saved ? JSON.parse(saved) as FoodShortcut[] : []);
+      }).catch(() => undefined);
+      return () => { active = false; };
+    }
+    const client = supabase;
+    const cacheKey = "glowingPalmTree.foodShortcuts.v1." + user.id;
+    setFoodShortcutsOwnerId("");
+    void Storage.getItem(cacheKey).then(async (saved) => {
+      if (!active) return;
+      const cached = saved ? JSON.parse(saved) as FoodShortcut[] : [];
+      setFoodShortcuts(cached);
+      const { data, error } = await client.from("saved_food_shortcuts").select("id,name,calories,protein,carbs,fat,favorite,source").eq("user_id", user.id).order("updated_at", { ascending: false });
+      if (!active) return;
+      if (error) { setFoodShortcutsOwnerId(user.id); setMessage("Saved foods could not sync. Apply the saved foods migration in Supabase."); return; }
+      const cloud = (data ?? []).map((item) => ({ id: item.id as string, name: item.name as string, calories: Number(item.calories), protein: Number(item.protein), carbs: Number(item.carbs), fat: Number(item.fat), favorite: Boolean(item.favorite), source: item.source as FoodShortcut["source"] }));
+      const merged = [...cached, ...cloud].reduce<FoodShortcut[]>((items, item) => { const index = items.findIndex((savedItem) => savedItem.id === item.id); if (index >= 0) items[index] = item; else items.push(item); return items; }, []).slice(0,40);
+      setFoodShortcuts(merged); setFoodShortcutsOwnerId(user.id);
+    }).catch(() => { if (active) setFoodShortcutsOwnerId(user.id); });
+    return () => { active = false; };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (user) {
+      if (!supabase || foodShortcutsOwnerId !== user.id) return;
+      void Storage.setItem("glowingPalmTree.foodShortcuts.v1." + user.id, JSON.stringify(foodShortcuts)).catch(() => undefined);
+      if (foodShortcuts.length) void supabase.from("saved_food_shortcuts").upsert(foodShortcuts.map((item) => ({ user_id: user.id, ...item, updated_at: new Date().toISOString() })), { onConflict: "user_id,id" }).then(({ error }) => {
+        if (error) setMessage("Saved foods could not sync. Please try again.");
+      });
+      return;
+    }
+    if (foodShortcutsOwnerId !== "local") return;
+    void Storage.setItem("glowingPalmTree.foodShortcuts.v1", JSON.stringify(foodShortcuts)).catch(() => undefined);
+  }, [foodShortcuts, foodShortcutsOwnerId, user?.id]);
 
   const displayedUsername = profileUsername || user?.email?.split("@")[0] || "Athlete";
 
@@ -389,12 +431,31 @@ export default function App() {
       const item = await getFoodDetail(food.fdcId);
       setSelectedFood(item); setFoodServings("1"); setFoodResults([]); setTitle(item.description);
       const macro = (id: number, fallback: string) => Math.round(getFoodNutrient(item, id, fallback) * item.servingAmount / item.basisAmount * 10) / 10;
+      const shortcut: FoodShortcut = { id: "usda-" + item.fdcId, name: item.description, calories: Math.round(macro(1008, "Energy")), protein: macro(1003, "Protein"), carbs: macro(1005, "Carbohydrate, by difference"), fat: macro(1004, "Total lipid (fat)"), favorite: foodShortcuts.some((saved) => saved.id === "usda-" + item.fdcId && saved.favorite), source: "usda" };
+      setFoodShortcuts((items) => [shortcut, ...items.filter((saved) => saved.id !== shortcut.id)].slice(0,40));
       setCalories(String(Math.round(macro(1008, "Energy"))));
       setProtein(String(macro(1003, "Protein")));
       setCarbs(String(macro(1005, "Carbohydrate, by difference")));
       setFat(String(macro(1004, "Total lipid (fat)")));
     } catch (error) { setFormError(safeUserError(error, "Could not load food nutrients.")); }
     finally { setFoodSearchLoading(false); }
+  }
+
+  function applyFoodShortcut(food: FoodShortcut) {
+    setTitle(food.name); setCalories(String(food.calories)); setProtein(String(food.protein));
+    setCarbs(String(food.carbs)); setFat(String(food.fat)); setSelectedFood(null); setFoodQuery(""); setFoodResults([]);
+  }
+
+  function toggleFoodFavorite(food: FoodShortcut) {
+    setFoodShortcuts((items) => items.map((item) => item.id === food.id ? { ...item, favorite: !item.favorite } : item));
+  }
+
+  function saveCurrentMealShortcut() {
+    const name = title.trim();
+    if (name.length < 2) return;
+    const item: FoodShortcut = { id: "meal-" + encodeURIComponent(name.toLocaleLowerCase()), name, calories: n(calories), protein: n(protein), carbs: n(carbs), fat: n(fat), favorite: true, source: "custom" };
+    setFoodShortcuts((items) => [item, ...items.filter((saved) => saved.id !== item.id)].slice(0,40));
+    setMessage("Meal saved to favourites.");
   }
 
   function changeFoodServings(value: string) {
@@ -698,6 +759,8 @@ export default function App() {
                 <Text style={styles.foodAttribution}>Demonstrations and instructions by WorkoutX.</Text>
               </View>}
               {kind === "Meal" && <View style={styles.foodPicker}>
+                {!!foodShortcuts.filter((food) => food.favorite).length && <View style={styles.foodShortcutGroup}><Text style={styles.fieldLabel}>FAVOURITES</Text>{foodShortcuts.filter((food) => food.favorite).slice(0,5).map((food) => <View key={food.id} style={styles.foodShortcutRow}><Pressable style={styles.foodShortcutButton} onPress={() => applyFoodShortcut(food)}><Text style={styles.foodResultTitle}>{food.name}</Text><Text style={styles.foodResultMeta}>{food.calories} kcal</Text></Pressable><Pressable onPress={() => toggleFoodFavorite(food)} accessibilityLabel="Remove from favourites"><Text style={styles.favoriteStar}>★</Text></Pressable></View>)}</View>}
+                {!!foodShortcuts.length && <View style={styles.foodShortcutGroup}><Text style={styles.fieldLabel}>RECENT FOODS</Text>{foodShortcuts.slice(0,4).map((food) => <View key={food.id} style={styles.foodShortcutRow}><Pressable style={styles.foodShortcutButton} onPress={() => applyFoodShortcut(food)}><Text style={styles.foodResultTitle}>{food.name}</Text><Text style={styles.foodResultMeta}>{food.calories} kcal</Text></Pressable><Pressable onPress={() => toggleFoodFavorite(food)} accessibilityLabel={food.favorite ? "Remove from favourites" : "Add to favourites"}><Text style={styles.favoriteStar}>{food.favorite ? "★" : "☆"}</Text></Pressable></View>)}</View>}
                 <Text style={styles.fieldLabel}>SEARCH USDA FOODDATA CENTRAL</Text>
                 <View style={styles.foodSearchRow}>
                   <TextInput style={[styles.input, styles.foodSearchInput]} value={foodQuery} onChangeText={setFoodQuery} placeholder="Start typing, e.g. oats" placeholderTextColor="#a1aaa4" onSubmitEditing={() => void searchFoodDatabase()} autoCapitalize="none" />
@@ -708,6 +771,7 @@ export default function App() {
                 <Text style={styles.foodAttribution}>Food composition data from USDA FoodData Central.</Text>
               </View>}
               {kind === "Meal" && <>
+                <Pressable style={styles.signOutButton} disabled={title.trim().length < 2} onPress={saveCurrentMealShortcut}><Text style={styles.signOutText}>Save this meal for later</Text></Pressable>
                 <Field label="CALORIES (KCAL)" value={calories} onChangeText={setCalories} placeholder="450" keyboardType="numeric" />
                 <View style={styles.nutrientRow}>
                   <Field label="PROTEIN (G)" value={protein} onChangeText={setProtein} placeholder="25" keyboardType="decimal-pad" />
@@ -840,6 +904,7 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 13, fontWeight: "700", color: "#394b43" },
   emptyText: { color: "#8a958e", fontSize: 10, lineHeight: 15, textAlign: "center" },
   foodTotal: { color: "#498064", fontSize: 12, fontWeight: "700" },
+  foodShortcutGroup: { gap: 6, marginBottom: 8 }, foodShortcutRow: { flexDirection: "row", alignItems: "center", gap: 8, padding: 8, borderWidth: 1, borderColor: "#e1e6e0", borderRadius: 9 }, foodShortcutButton: { flex: 1, gap: 3 }, favoriteStar: { color: "#a47719", fontSize: 20, paddingHorizontal: 8 },
   foodPicker: { marginBottom: 10, padding: 11, backgroundColor: "#f7f9f6", borderRadius: 10 },
   exerciseLibrary: { gap: 8, padding: 14, backgroundColor: "#fff", borderRadius: 14, borderWidth: 1, borderColor: "#edeee9" },
   exerciseMobileThumb: { width: 40, height: 40, borderRadius: 8, backgroundColor: "#eaf3eb", alignItems: "center", justifyContent: "center", overflow: "hidden" }, exerciseThumbImage: { width: "100%", height: "100%" }, exerciseThumbFallback: { fontSize: 17 },
