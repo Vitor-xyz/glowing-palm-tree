@@ -1,11 +1,11 @@
 export type Language = "en" | "pt" | "fr" | "ru" | "de";
 
 export const languageOptions: { value: Language; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "pt", label: "Português" },
-  { value: "fr", label: "Français" },
-  { value: "ru", label: "Русский" },
-  { value: "de", label: "Deutsch" },
+  { value: "en", label: "🇬🇧 English" },
+  { value: "pt", label: "🇵🇹 Português" },
+  { value: "fr", label: "🇫🇷 Français" },
+  { value: "ru", label: "🇷🇺 Русский" },
+  { value: "de", label: "🇩🇪 Deutsch" },
 ];
 
 export const languageLocales: Record<Language, string> = { en: "en-GB", pt: "pt-PT", fr: "fr-FR", ru: "ru-RU", de: "de-DE" };
@@ -223,6 +223,38 @@ Object.assign(extraTranslations.pt, { "MODERATION": "MODERAÇÃO", "Could not ba
 Object.assign(extraTranslations.fr, { "MODERATION": "MODÉRATION", "Could not ban this member.": "Impossible de bannir ce membre." });
 Object.assign(extraTranslations.ru, { "MODERATION": "МОДЕРАЦИЯ", "Could not ban this member.": "Не удалось заблокировать этого участника." });
 Object.assign(extraTranslations.de, { "MODERATION": "MODERATION", "Could not ban this member.": "Dieses Mitglied konnte nicht gesperrt werden." });
+
+
+/* Missing UI terms added after a pass across all translated web screens. */
+Object.assign(extraTranslations.pt, {
+  "Custom": "Personalizado", "Protein": "Proteína", "Carbs": "Hidratos de carbono", "Fat": "Gordura",
+  "Micronutrient totals": "Totais de micronutrientes", "Strength": "Força", "Run": "Corrida", "Ride": "Ciclismo", "Walk": "Caminhada", "Meal": "Refeição",
+  "Distance (km)": "Distância (km)", "Log this exercise": "Registar este exercício", "In this workout": "Neste treino",
+  "SET": "SÉRIE", "WEIGHT (KG)": "PESO (KG)", "REPS": "REPETIÇÕES", "＋ Add set": "＋ Adicionar série",
+  "Servings": "Porções", "View USDA food record": "Ver registo do alimento no USDA", "Removed member": "Membro removido",
+  "CELULAR + PC": "TELEMÓVEL + PC", "YOUR TRAINING": "O SEU TREINO", "Username": "Nome de utilizador",
+});
+Object.assign(extraTranslations.fr, {
+  "Custom": "Personnalisé", "Protein": "Protéines", "Carbs": "Glucides", "Fat": "Lipides",
+  "Micronutrient totals": "Total des micronutriments", "Strength": "Musculation", "Run": "Course", "Ride": "Vélo", "Walk": "Marche", "Meal": "Repas",
+  "Distance (km)": "Distance (km)", "Log this exercise": "Enregistrer cet exercice", "In this workout": "Dans cette séance",
+  "SET": "SÉRIE", "WEIGHT (KG)": "POIDS (KG)", "REPS": "RÉPÉTITIONS", "＋ Add set": "＋ Ajouter une série",
+  "Servings": "Portions", "View USDA food record": "Voir la fiche alimentaire USDA", "Removed member": "Membre supprimé",
+});
+Object.assign(extraTranslations.ru, {
+  "Custom": "Своя программа", "Protein": "Белки", "Carbs": "Углеводы", "Fat": "Жиры",
+  "Micronutrient totals": "Сумма микроэлементов", "Strength": "Силовая тренировка", "Run": "Бег", "Ride": "Велотренировка", "Walk": "Ходьба", "Meal": "Приём пищи",
+  "Distance (km)": "Расстояние (км)", "Log this exercise": "Записать это упражнение", "In this workout": "В этой тренировке",
+  "SET": "ПОДХОД", "WEIGHT (KG)": "ВЕС (КГ)", "REPS": "ПОВТОРЕНИЯ", "＋ Add set": "＋ Добавить подход",
+  "Servings": "Порции", "View USDA food record": "Открыть запись USDA", "Removed member": "Участник удалён",
+});
+Object.assign(extraTranslations.de, {
+  "Custom": "Benutzerdefiniert", "Protein": "Protein", "Carbs": "Kohlenhydrate", "Fat": "Fett",
+  "Micronutrient totals": "Mikronährstoffsummen", "Strength": "Krafttraining", "Run": "Laufen", "Ride": "Radfahren", "Walk": "Gehen", "Meal": "Mahlzeit",
+  "Distance (km)": "Distanz (km)", "Log this exercise": "Diese Übung protokollieren", "In this workout": "In diesem Training",
+  "SET": "SATZ", "WEIGHT (KG)": "GEWICHT (KG)", "REPS": "WIEDERHOLUNGEN", "＋ Add set": "＋ Satz hinzufügen",
+  "Servings": "Portionen", "View USDA food record": "USDA-Lebensmitteleintrag ansehen", "Removed member": "Mitglied entfernt",
+});
 
 for (const language of Object.keys(extraTranslations) as Exclude<Language, "en">[]) {
   Object.assign(dictionaries[language], extraTranslations[language]);
