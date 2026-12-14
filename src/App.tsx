@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useTrainingData } from "./hooks/useTrainingData";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { safeUserError } from "./lib/safeUserError";
 import { getLegalCopy } from "./lib/legalCopy";
 import type { Entry, EntryKind, ExerciseLog, ExerciseSet } from "./types/entry";
 import { getFoodDetail, getFoodNutrient, scaleNutrients, searchFoods, type FoodDetail, type FoodSearchResult } from "./lib/foodDataCentral";
@@ -270,7 +271,7 @@ function App() {
     let active = true;
     void supabase.from("training_routines").select("id,name,split,exercises").order("updated_at", { ascending: false }).then(({ data, error }) => {
       if (!active) return;
-      if (error) { setMessage("Could not load routines: " + error.message); return; }
+      if (error) { setMessage("Could not load routines. Please try again."); return; }
       setRoutines((data ?? []).map((row) => ({ id: row.id as string, name: row.name as string, split: row.split as string, exercises: row.exercises as RoutineExercise[] })));
     });
     return () => { active = false; };
@@ -287,7 +288,7 @@ function App() {
     void supabase.from("body_metrics").select("id,measured_on,weight_kg,note").eq("user_id", user.id).order("measured_on", { ascending: false }).limit(90).then(({ data, error }) => {
       if (!active) return;
       if (!error) setBodyMetrics((data ?? []).map((item) => ({ id: item.id as string, measured_on: item.measured_on as string, weight_kg: Number(item.weight_kg), note: String(item.note ?? "") })));
-      else setMessage("Could not load body weight history: " + error.message);
+      else setMessage("Could not load body weight history. Please try again.");
     });
     return () => { active = false; };
   }, [user?.id]);
@@ -333,7 +334,7 @@ function App() {
     void supabase.from("community_blocks").select("blocked_id,username,created_at").eq("blocker_id", user.id).order("created_at", { ascending: false }).then(({ data, error }) => {
       if (!active) return;
       setBlockedMembersLoading(false);
-      if (error) { setBlockedMembersMessage(t("Could not load blocked members.") + " " + error.message); return; }
+      if (error) { setBlockedMembersMessage(t("Could not load blocked members.")); return; }
       setBlockedMembers((data ?? []) as BlockedCommunityMember[]);
       setBlockedMembersMessage("");
     });
@@ -414,7 +415,7 @@ function App() {
       const results = await searchExerciseDemos(query);
       if (requestId === exerciseSearchRequest.current) setExerciseResults(results);
     } catch (error) {
-      if (requestId === exerciseSearchRequest.current) setFormError(error instanceof Error ? error.message : "Exercise search failed.");
+      if (requestId === exerciseSearchRequest.current) setFormError(safeUserError(error, "Exercise search failed."));
     } finally {
       if (requestId === exerciseSearchRequest.current) setExerciseLoading(false);
     }
@@ -426,7 +427,7 @@ function App() {
     try {
       setActiveExerciseDemo(await getExerciseDemo(exercise.id));
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not load the exercise demonstration.");
+      setFormError(safeUserError(error, "Could not load the exercise demonstration."));
     } finally {
       setExerciseLoading(false);
     }
@@ -497,7 +498,7 @@ function App() {
       setNutritionGoalsEditing(false);
       setNutritionGoalsMessage("Daily nutrition targets saved.");
     } catch (error) {
-      setNutritionGoalsMessage(error instanceof Error ? error.message : "Could not save your nutrition targets.");
+      setNutritionGoalsMessage(safeUserError(error, "Could not save your nutrition targets."));
     } finally { setNutritionGoalsSaving(false); }
   }
 
@@ -514,7 +515,7 @@ function App() {
       setRoutines((current) => [routine, ...current]);
       setRoutineEditing(false); setRoutineName(""); setRoutineDraftExercises([]);
       setMessage(user ? "Routine saved to your account" : "Routine saved in this browser");
-    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not save this routine."); }
+    } catch (error) { setFormError(safeUserError(error, "Could not save this routine.")); }
     finally { setRoutineSaving(false); }
   }
 
@@ -525,7 +526,7 @@ function App() {
         if (error) throw new Error(error.message);
       }
       setRoutines((current) => current.filter((item) => item.id !== routine.id));
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not delete this routine."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not delete this routine.")); }
   }
 
   function startRoutine(routine: TrainingRoutine) {
@@ -582,7 +583,7 @@ function App() {
       const results = await searchFoods(query);
       if (requestId === foodSearchRequest.current) setFoodResults(results);
     } catch (error) {
-      if (requestId === foodSearchRequest.current) setFormError(error instanceof Error ? error.message : "Food search failed.");
+      if (requestId === foodSearchRequest.current) setFormError(safeUserError(error, "Food search failed."));
     } finally {
       if (requestId === foodSearchRequest.current) setFoodSearchLoading(false);
     }
@@ -601,7 +602,7 @@ function App() {
       setProtein(String(macro(1003, "Protein")));
       setCarbs(String(macro(1005, "Carbohydrate, by difference")));
       setFat(String(macro(1004, "Total lipid (fat)")));
-    } catch (error) { setFormError(error instanceof Error ? error.message : "Could not load food nutrients."); }
+    } catch (error) { setFormError(safeUserError(error, "Could not load food nutrients.")); }
     finally { setFoodSearchLoading(false); }
   }
 
@@ -642,7 +643,7 @@ function App() {
       setShowForm(false);
       setSection(kind === "Meal" ? "Nutrition" : "Today");
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "The entry could not be saved.");
+      setFormError(safeUserError(error, "The entry could not be saved."));
     }
   }
 
@@ -650,7 +651,7 @@ function App() {
     try {
       await deleteEntry(entry.id);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The entry could not be deleted.");
+      setMessage(safeUserError(error, "The entry could not be deleted."));
     }
   }
 
@@ -686,7 +687,7 @@ function App() {
       } else setProfileAvatarUrl("");
       setProfileMessage("Profile saved.");
     } catch (error) {
-      setProfileMessage(error instanceof Error ? error.message : "Could not save your profile.");
+      setProfileMessage(safeUserError(error, "Could not save your profile."));
     } finally { setProfileSaving(false); }
   }
 
@@ -711,7 +712,7 @@ function App() {
         setBodyMetrics((items) => [{ ...metric, id: data.id as string }, ...items]);
       } else setBodyMetrics((items) => [{ ...metric, id: "local-" + metric.id }, ...items]);
       setBodyWeightDraft("");
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not save this measurement."); }
+    } catch (error) { setMessage(safeUserError(error, "Could not save this measurement.")); }
     finally { setBodyMetricSaving(false); }
   }
 
@@ -801,7 +802,7 @@ function App() {
       const url = URL.createObjectURL(blob); const anchor = document.createElement("a");
       anchor.href = url; anchor.download = "glowing-palm-tree-data-" + localDateKey() + ".json"; anchor.click(); URL.revokeObjectURL(url);
       setAccountActionMessage("Your data export has been downloaded.");
-    } catch (error) { setAccountActionMessage(error instanceof Error ? error.message : "Could not export your data."); }
+    } catch (error) { setAccountActionMessage(safeUserError(error, "Could not export your data.")); }
     finally { setExportingData(false); }
   }
 
@@ -813,7 +814,7 @@ function App() {
       if (error) throw new Error(error.message || "Account deletion failed.");
       for (const key of ["glowingPalmTree.routines.v1","glowingPalmTree.nutritionGoals.v1","glowingPalmTree.foodShortcuts.v1","glowingPalmTree.bodyMetrics.v1","stride.training.entries.v1"]) localStorage.removeItem(key);
       setShowAccount(false); window.location.reload();
-    } catch (error) { setAccountActionMessage(error instanceof Error ? error.message : "Could not delete the account."); }
+    } catch (error) { setAccountActionMessage(safeUserError(error, "Could not delete the account.")); }
     finally { setDeletingAccount(false); }
   }
 
@@ -821,7 +822,7 @@ function App() {
     try {
       await importLocalEntries();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not import local entries.");
+      setMessage(safeUserError(error, "Could not import local entries."));
     }
   }
 
@@ -854,7 +855,7 @@ function App() {
     setBlockedMembersMessage("");
     const { error } = await supabase.from("community_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
     setBlockedMembersLoading(false);
-    if (error) { setBlockedMembersMessage(t("Could not unblock this member.") + " " + error.message); return; }
+    if (error) { setBlockedMembersMessage(t("Could not unblock this member.")); return; }
     setBlockedMembers((current) => current.filter((member) => member.blocked_id !== blockedId));
     setBlockedMembersMessage(t("Member unblocked."));
   }
