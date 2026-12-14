@@ -208,6 +208,11 @@ export function useTrainingData() {
     return imported.length;
   }
 
+  async function clearLocalEntries() {
+    setLocalEntries([]);
+    await Storage.removeItem(storageKey);
+  }
+
   async function deleteEntry(id: string) {
     if (supabase && user) {
       const { error } = await supabase.from("training_entries").delete().eq("id", id);
@@ -220,6 +225,6 @@ export function useTrainingData() {
 
   return {
     entries, user, authReady, loadingEntries, message, localEntriesCount: localEntries.length,
-    setMessage, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry, refreshEntries,
+    setMessage, signIn, signUp, signOut, addEntry, importLocalEntries, deleteEntry, clearLocalEntries, refreshEntries,
   };
 }
