@@ -322,6 +322,11 @@ function App() {
   }, [user?.id, mfaCheckRetry]);
 
   useEffect(() => {
+    if (!showAccount || !user || !supabase) { setMfaFactors([]); return; }
+    void refreshMfaFactors();
+  }, [showAccount, user?.id]);
+
+  useEffect(() => {
     if (!showAccount || !user || !supabase) { setBlockedMembers([]); setBlockedMembersMessage(""); return; }
     let active = true;
     setBlockedMembersLoading(true);
