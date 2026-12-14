@@ -27,3 +27,20 @@ create policy "Members update their saved food shortcuts"
   on public.saved_food_shortcuts for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "Members delete their saved food shortcuts"
   on public.saved_food_shortcuts for delete to authenticated using ((select auth.uid()) = user_id);
+
+create policy "Require MFA for opted in saved food shortcuts"
+  on public.saved_food_shortcuts as restrictive for all to authenticated
+  using (
+    not exists (
+      select 1 from auth.mfa_factors
+      where user_id = (select auth.uid()) and status = 'verified'
+    )
+    or (select auth.jwt() ->> 'aal') = 'aal2'
+  )
+  with check (
+    not exists (
+      select 1 from auth.mfa_factors
+      where user_id = (select auth.uid()) and status = 'verified'
+    )
+    or (select auth.jwt() ->> 'aal') = 'aal2'
+  );
