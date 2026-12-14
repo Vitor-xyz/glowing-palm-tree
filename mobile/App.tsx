@@ -193,6 +193,7 @@ export default function App() {
   const [exerciseLoading, setExerciseLoading] = useState(false);
   const [activeExerciseDemo, setActiveExerciseDemo] = useState<ExerciseDemo | null>(null);
   const [workoutExercises, setWorkoutExercises] = useState<WorkoutExerciseDraft[]>([]);
+  const [restTimerSeconds, setRestTimerSeconds] = useState(0);
   const [exerciseEquipmentFilter, setExerciseEquipmentFilter] = useState("All equipment");
   const [exerciseMuscleFilter, setExerciseMuscleFilter] = useState("All muscles");
   const [exerciseDetailTab, setExerciseDetailTab] = useState<"Statistics" | "History" | "How to">("How to");
@@ -205,6 +206,12 @@ export default function App() {
   const [foodShortcuts, setFoodShortcuts] = useState<FoodShortcut[]>([]);
   const [foodShortcutsOwnerId, setFoodShortcutsOwnerId] = useState<string>("local");
   const foodSearchRequest = useRef(0);
+
+  useEffect(() => {
+    if (restTimerSeconds <= 0) return;
+    const timer = setTimeout(() => setRestTimerSeconds((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [restTimerSeconds]);
 
   useEffect(() => {
     const libraryOpen = (section === "Exercises" || section === "Routines") && !showForm;
@@ -342,6 +349,7 @@ export default function App() {
     setExercises("");
     setFoodQuery(""); setFoodResults([]); setSelectedFood(null); setFoodServings("1"); setFoodSearchLoading(false); setExerciseQuery(""); setExerciseResults([]); setExerciseLoading(false); setActiveExerciseDemo(null); setWorkoutExercises([]);
     setFormError("");
+    setRestTimerSeconds(0);
     setShowForm(true);
   }
 
@@ -799,7 +807,9 @@ export default function App() {
                   {activeExerciseDemo.tips.length > 0 && <Text style={styles.exerciseDemoTip}>{activeExerciseDemo.tips.join(" ")}</Text>}
                   <Pressable style={styles.foodSearchButton} onPress={startWorkoutWithExercise}><Text style={styles.foodSearchButtonText}>Log this exercise</Text></Pressable>
                 </View>}
-                {!!workoutExercises.length && <View style={styles.exerciseWorkoutList}><Text style={styles.foodResultTitle}>IN THIS WORKOUT</Text>{workoutExercises.map(item=><View key={item.exerciseId} style={styles.workoutExerciseCard}><View style={styles.exerciseWorkoutRow}><Text style={styles.foodResultTitle}>{item.name}</Text><Pressable onPress={()=>removeExerciseFromWorkout(item.exerciseId)}><Text style={styles.link}>Remove</Text></Pressable></View><View style={styles.workoutSetHeader}><Text style={styles.workoutSetHeaderText}>SET</Text><Text style={styles.workoutSetHeaderText}>WEIGHT (KG)</Text><Text style={styles.workoutSetHeaderText}>REPS</Text></View>{item.sets.map((set,index)=><View key={index} style={styles.workoutSetRow}><Text style={styles.workoutSetNumber}>{index+1}</Text><TextInput style={styles.workoutSetInput} value={set.weight} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"weight",value)} placeholder="0" placeholderTextColor="#a1aaa4" keyboardType="decimal-pad"/><TextInput style={styles.workoutSetInput} value={set.reps} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"reps",value)} placeholder="8" placeholderTextColor="#a1aaa4" keyboardType="number-pad"/><Pressable onPress={()=>removeWorkoutSet(item.exerciseId,index)} disabled={item.sets.length===1}><Text style={styles.removeWorkoutSet}>×</Text></Pressable></View>)}<Pressable style={styles.addWorkoutSet} onPress={()=>addWorkoutSet(item.exerciseId)}><Text style={styles.link}>＋ Add set</Text></Pressable></View>)}</View>}
+                {!!workoutExercises.length && <View style={styles.exerciseWorkoutList}><Text style={styles.foodResultTitle}>IN THIS WORKOUT</Text>{workoutExercises.map(item=><View key={item.exerciseId} style={styles.workoutExerciseCard}><View style={styles.exerciseWorkoutRow}><Text style={styles.foodResultTitle}>{item.name}</Text><Pressable onPress={()=>removeExerciseFromWorkout(item.exerciseId)}><Text style={styles.link}>Remove</Text></Pressable></View><View style={styles.workoutSetHeader}><Text style={styles.workoutSetHeaderText}>SET</Text><Text style={styles.workoutSetHeaderText}>WEIGHT (KG)</Text><Text style={styles.workoutSetHeaderText}>REPS</Text></View>{item.sets.map((set,index)=><View key={index} style={styles.workoutSetRow}><Text style={styles.workoutSetNumber}>{index+1}</Text><TextInput style={styles.workoutSetInput} value={set.weight} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"weight",value)} placeholder="0" placeholderTextColor="#a1aaa4" keyboardType="decimal-pad"/><TextInput style={styles.workoutSetInput} value={set.reps} onChangeText={value=>updateWorkoutSet(item.exerciseId,index,"reps",value)} placeholder="8" placeholderTextColor="#a1aaa4" keyboardType="number-pad"/><Pressable onPress={()=>removeWorkoutSet(item.exerciseId,index)} disabled={item.sets.length===1}><Text style={styles.removeWorkoutSet}>×</Text></Pressable></View>)}<Pressable style={styles.addWorkoutSet} onPress={()=>addWorkoutSet(item.exerciseId)}><Text style={styles.link}>＋ Add set</Text></Pressable><Pressable style={styles.addWorkoutSet} onPress={()=>setRestTimerSeconds(90)} accessibilityRole="button" accessibilityLabel="Start a 90 second rest timer"><Text style={styles.link}>Start 90-second rest</Text></Pressable></View>)}</View>}
+                {restTimerSeconds > 0 && <View style={styles.mfaMobilePanel} accessibilityLiveRegion="polite"><Text style={styles.noticeTitle}>Rest timer · {Math.floor(restTimerSeconds / 60)}:{String(restTimerSeconds % 60).padStart(2, "0")}</Text><Pressable style={styles.signOutButton} onPress={() => setRestTimerSeconds(0)}><Text style={styles.signOutText}>Stop timer</Text></Pressable></View>}
+                {restTimerSeconds === 0 && kind === "Strength" && workoutExercises.length > 0 && <Text style={styles.foodResultMeta} accessibilityLiveRegion="polite">Rest timer ready</Text>
                 <Text style={styles.foodAttribution}>Demonstrations and instructions by WorkoutX.</Text>
               </View>}
               {kind === "Meal" && <View style={styles.foodPicker}>
