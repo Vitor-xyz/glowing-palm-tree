@@ -14,7 +14,7 @@
     "@expo/metro-runtime": "~58.0.18",
     "@supabase/supabase-js": "latest",
     "expo": "~58.1.1",
-    "expo-sqlite": "~58.0.18",
+    "expo-sqlite": "~59.0.0",
     "expo-video": "~58.0.14",
     "react": "19.3.0",
     "react-dom": "19.3.0",
