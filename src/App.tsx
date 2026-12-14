@@ -719,7 +719,7 @@ function App() {
     if (!supabase || !user) return;
     const { data, error } = await supabase.auth.mfa.listFactors();
     if (error) { setMfaMessage(t("Could not load two-step sign-in settings.")); return; }
-    setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name })));
+    setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name ?? null })));
   }
 
   async function startMfaEnrollment() {
