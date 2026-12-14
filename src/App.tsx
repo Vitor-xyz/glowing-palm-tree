@@ -815,6 +815,11 @@ function App() {
             {section !== "Community" && <button className="primary-button" onClick={() => openForm(section === "Nutrition" ? "Meal" : "Strength")}><Plus size={18} /> Add an entry</button>}
           </section>
 
+          {section === "Today" && !gettingStartedDismissed && <section className="panel getting-started">
+            <div className="panel-heading"><div><p className="eyebrow">WELCOME</p><h2>Make this app yours</h2><p className="subheading">A few quick steps to start building your training and nutrition history.</p></div><button className="icon-button" aria-label="Dismiss getting started" onClick={() => { setGettingStartedDismissed(true); localStorage.setItem("glowingPalmTree.gettingStarted.v1","done"); }}><X size={16}/></button></div>
+            <div className="getting-started-actions"><button className="secondary-button" onClick={() => { setSection("Nutrition"); setNutritionGoalsEditing(true); }}>1 · Set nutrition goals</button><button className="secondary-button" onClick={() => { setSection("Routines"); setRoutineEditing(true); }}>2 · Create a routine</button><button className="primary-button" onClick={() => openForm("Strength")}>3 · Log a workout</button><button className="secondary-button" onClick={() => openForm("Meal")}>Log your first meal</button></div>
+          </section>}
+
           {section !== "Progress" && section !== "Exercises" && section !== "Community" && <section className="stats-grid" aria-label="Selected day's summary">
             <article className="stat-card">
               <div className="stat-top"><span className="stat-icon mint"><Activity size={18} /></span><span className="stat-label">{t("TRAINING TIME")}</span></div>
@@ -889,6 +894,9 @@ function App() {
                 </div>)}
               </div>
               <p className="subheading">{t("Log workouts to build your personal training history.")}</p>
+              <div className="weekly-summary"><div><small>THIS WEEK</small><strong>{recentDays.reduce((sum, day) => sum + day.minutes, 0)} min</strong><span>training time</span></div><div><small>WORKOUTS</small><strong>{recentDays.reduce((sum, day) => sum + entries.filter((entry) => entry.date === day.key && entry.type !== "Meal").length, 0)}</strong><span>sessions logged</span></div><div><small>MEALS</small><strong>{recentDays.reduce((sum, day) => sum + entries.filter((entry) => entry.date === day.key && entry.type === "Meal").length, 0)}</strong><span>meals logged</span></div></div>
+              <section className="progress-subsection"><h3>Personal records</h3>{personalRecords.length ? <div className="personal-record-grid">{personalRecords.slice(0,6).map((record) => <div key={record.id}><strong>{record.name}</strong><span>{record.weight} kg · {record.reps} reps</span></div>)}</div> : <p className="subheading">Log exercise sets to see your personal records.</p>}</section>
+              <section className="progress-subsection"><h3>Body weight</h3><form className="body-weight-form" onSubmit={(event) => void addBodyMetric(event)}><label>Weight (kg)<input type="number" min="0.1" max="1000" step="0.1" value={bodyWeightDraft} onChange={(event) => setBodyWeightDraft(event.target.value)} placeholder="e.g. 72.5" required/></label><button className="primary-button" type="submit" disabled={bodyMetricSaving}>{bodyMetricSaving ? "Saving…" : "Log weight"}</button></form>{bodyMetrics.length ? <div className="body-weight-history">{bodyMetrics.slice(0,8).map((metric) => <div key={metric.id}><span>{new Date(metric.measured_on + "T12:00:00").toLocaleDateString(languageLocales[language],{day:"numeric",month:"short"})}</span><strong>{metric.weight_kg} kg</strong></div>)}</div> : <p className="subheading">Add a measurement to start your weight history.</p>}</section>
             </section>
           ) : (
             <div className="dashboard-grid">
@@ -993,6 +1001,11 @@ function App() {
             <p className="exercise-demo-attribution">Demonstrations and instructions by <a href="https://workoutxapp.com/" target="_blank" rel="noreferrer">WorkoutX</a>.</p>
           </section>}
           {kind === "Meal" && <section className="food-picker">
+            <div className="food-shortcut-groups">
+              {!!foodShortcuts.filter((food) => food.favorite).length && <section><strong>Favourites</strong><div>{foodShortcuts.filter((food) => food.favorite).slice(0,6).map((food) => <button type="button" className="food-shortcut" key={food.id} onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button>)}</div></section>}
+              {!!foodShortcuts.length && <section><strong>Recent foods</strong><div>{foodShortcuts.slice(0,5).map((food) => <button type="button" className="food-shortcut" key={food.id} onClick={() => applyFoodShortcut(food)}>{food.name}<span>{food.calories} kcal</span></button>)}</div></section>}
+            </div>
+            <details className="custom-food-builder"><summary>Create a custom food</summary><div className="form-two-col"><label>Food name<input value={customFoodName} onChange={(event) => setCustomFoodName(event.target.value)} placeholder="e.g. Homemade smoothie" maxLength={100}/></label><label>Calories<input type="number" min="0" value={customFoodMacros.calories} onChange={(event) => setCustomFoodMacros((v) => ({...v,calories:event.target.value}))}/></label><label>Protein (g)<input type="number" min="0" step="0.1" value={customFoodMacros.protein} onChange={(event) => setCustomFoodMacros((v) => ({...v,protein:event.target.value}))}/></label><label>Carbs (g)<input type="number" min="0" step="0.1" value={customFoodMacros.carbs} onChange={(event) => setCustomFoodMacros((v) => ({...v,carbs:event.target.value}))}/></label><label>Fat (g)<input type="number" min="0" step="0.1" value={customFoodMacros.fat} onChange={(event) => setCustomFoodMacros((v) => ({...v,fat:event.target.value}))}/></label></div><button type="button" className="secondary-button" disabled={customFoodName.trim().length<2} onClick={saveCustomFood}>Save and log custom food</button></details>
             <div className="food-search-label">Find a food in USDA FoodData Central
               <div className="food-search-row"><input value={foodQuery} onChange={(event) => setFoodQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void searchFoodDatabase(); } }} placeholder="Start typing, e.g. oats" aria-label="Search USDA foods" autoComplete="off" /></div>
             </div>
