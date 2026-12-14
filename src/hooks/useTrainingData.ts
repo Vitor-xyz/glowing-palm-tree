@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { entryToRow, rowToEntry, type Entry, type NewEntry, type TrainingEntryRow } from "../types/entry";
 import { isSupabaseConfigured, supabase } from "../lib/supabase";
+import { safeUserError } from "../lib/safeUserError";
 
 const storageKey = "stride.training.entries.v1";
 
@@ -15,7 +16,7 @@ function readLocalEntries(): Entry[] {
 }
 
 function friendlyError(error: { message: string }) {
-  return error.message || "Something went wrong. Please try again.";
+  return safeUserError(error, "Email or password is incorrect.");
 }
 
 async function fetchCloudEntries(userId: string): Promise<Entry[]> {
@@ -96,7 +97,7 @@ export function useTrainingData() {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setMessage(error instanceof Error ? error.message : "Could not load your account entries.");
+        setMessage(safeUserError(error, "Could not load your account entries."));
         setCloudEntries([]);
       })
       .finally(() => {
@@ -116,7 +117,7 @@ export function useTrainingData() {
       setCloudEntries(await fetchCloudEntries(user.id));
       setMessage("Synced to your account");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not refresh your entries.");
+      setMessage(safeUserError(error, "Could not refresh your entries."));
     } finally {
       setLoadingEntries(false);
     }
