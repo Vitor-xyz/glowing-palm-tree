@@ -191,6 +191,17 @@ function App() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [exportingData, setExportingData] = useState(false);
+  const [mfaFactors, setMfaFactors] = useState<Array<{ id: string; friendlyName: string | null }>>([]);
+  const [mfaEnrollment, setMfaEnrollment] = useState<{ id: string; qrCode: string; secret: string } | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaMessage, setMfaMessage] = useState("");
+  const [mfaGateRequired, setMfaGateRequired] = useState(false);
+  const [mfaGateCode, setMfaGateCode] = useState("");
+  const [mfaGateBusy, setMfaGateBusy] = useState(false);
+  const [mfaGateMessage, setMfaGateMessage] = useState("");
+  const [mfaCheckedUserId, setMfaCheckedUserId] = useState<string | null>(null);
+  const [mfaCheckRetry, setMfaCheckRetry] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [showAccount, setShowAccount] = useState(false);
   const [blockedMembers, setBlockedMembers] = useState<BlockedCommunityMember[]>([]);
@@ -296,6 +307,19 @@ function App() {
   useEffect(() => { try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1", JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ } }, [foodShortcuts]);
   useEffect(() => { if (!user) try { localStorage.setItem("glowingPalmTree.bodyMetrics.v1", JSON.stringify(bodyMetrics)); } catch { /* local storage unavailable */ } }, [bodyMetrics, user?.id]);
   useEffect(() => { if (!restRunning) return; const timer = window.setInterval(() => setRestSeconds((seconds) => { if (seconds <= 1) { setRestRunning(false); return 0; } return seconds - 1; }), 1000); return () => window.clearInterval(timer); }, [restRunning]);
+
+  useEffect(() => {
+    if (!user || !supabase) { setMfaCheckedUserId(null); setMfaGateRequired(false); setMfaGateMessage(""); return; }
+    let active = true;
+    setMfaGateMessage("");
+    void supabase.auth.mfa.getAuthenticatorAssuranceLevel().then(({ data, error }) => {
+      if (!active) return;
+      if (error) { setMfaGateMessage(t("Could not verify sign-in security. Check your connection and retry.")); return; }
+      setMfaGateRequired(data.nextLevel === "aal2" && data.currentLevel !== "aal2");
+      setMfaCheckedUserId(user.id);
+    });
+    return () => { active = false; };
+  }, [user?.id, mfaCheckRetry]);
 
   useEffect(() => {
     if (!showAccount || !user || !supabase) { setBlockedMembers([]); setBlockedMembersMessage(""); return; }
@@ -686,6 +710,72 @@ function App() {
     finally { setBodyMetricSaving(false); }
   }
 
+  async function refreshMfaFactors() {
+    if (!supabase || !user) return;
+    const { data, error } = await supabase.auth.mfa.listFactors();
+    if (error) { setMfaMessage(t("Could not load two-step sign-in settings.")); return; }
+    setMfaFactors(data.totp.filter((factor) => factor.status === "verified").map((factor) => ({ id: factor.id, friendlyName: factor.friendly_name })));
+  }
+
+  async function startMfaEnrollment() {
+    if (!supabase) return;
+    setMfaBusy(true); setMfaMessage("");
+    try {
+      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Glowing Palm Tree" });
+      if (error) throw error;
+      setMfaEnrollment({ id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret });
+      setMfaCode("");
+    } catch { setMfaMessage(t("Could not start two-step sign-in setup. Please try again.")); }
+    finally { setMfaBusy(false); }
+  }
+
+  async function confirmMfaEnrollment() {
+    if (!supabase || !mfaEnrollment || !/^\\d{6,8}$/.test(mfaCode.trim())) return;
+    setMfaBusy(true); setMfaMessage("");
+    try {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: mfaEnrollment.id });
+      if (challengeError) throw challengeError;
+      const { error } = await supabase.auth.mfa.verify({ factorId: mfaEnrollment.id, challengeId: challenge.id, code: mfaCode.trim() });
+      if (error) throw error;
+      setMfaEnrollment(null); setMfaCode(""); setMfaMessage(t("Two-step sign-in is enabled."));
+      await refreshMfaFactors();
+      setMfaCheckedUserId(user?.id ?? null);
+    } catch { setMfaMessage(t("That code could not be verified. Check your authenticator and try again.")); }
+    finally { setMfaBusy(false); }
+  }
+
+  async function removeMfaFactor(factorId: string) {
+    if (!supabase) return;
+    setMfaBusy(true); setMfaMessage("");
+    try {
+      const { error } = await supabase.auth.mfa.unenroll({ factorId });
+      if (error) throw error;
+      setMfaFactors((factors) => factors.filter((factor) => factor.id !== factorId));
+      setMfaMessage(t("Two-step sign-in was removed."));
+      await supabase.auth.refreshSession();
+      setMfaCheckedUserId(user?.id ?? null);
+    } catch { setMfaMessage(t("Could not remove two-step sign-in. Verify your authenticator and try again.")); }
+    finally { setMfaBusy(false); }
+  }
+
+  async function verifyMfaSignIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase || !/^\\d{6,8}$/.test(mfaGateCode.trim())) return;
+    setMfaGateBusy(true); setMfaGateMessage("");
+    try {
+      const { data: factors, error: factorsError } = await supabase.auth.mfa.listFactors();
+      if (factorsError) throw factorsError;
+      const factor = factors.totp.find((item) => item.status === "verified");
+      if (!factor) throw new Error("No verified authenticator.");
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: factor.id });
+      if (challengeError) throw challengeError;
+      const { error } = await supabase.auth.mfa.verify({ factorId: factor.id, challengeId: challenge.id, code: mfaGateCode.trim() });
+      if (error) throw error;
+      setMfaGateRequired(false); setMfaGateCode(""); setMfaCheckedUserId(user?.id ?? null);
+    } catch { setMfaGateMessage(t("That code could not be verified. Check your authenticator and try again.")); }
+    finally { setMfaGateBusy(false); }
+  }
+
   async function exportAccountData() {
     setExportingData(true); setAccountActionMessage("");
     try {
@@ -773,6 +863,10 @@ function App() {
     Routines: "Your workout routines",
     Community: "Community",
   };
+
+  if (user && supabase && (mfaCheckedUserId !== user.id || mfaGateRequired || mfaGateMessage)) {
+    return <main className={theme === "dark" ? "mfa-gate theme-dark" : "mfa-gate"}><section className="mfa-gate-card"><p className="eyebrow">{t("ACCOUNT SECURITY")}</p><h1>{mfaGateRequired ? t("Verify it’s you") : t("Checking account security…")}</h1>{mfaGateRequired ? <form onSubmit={(event) => void verifyMfaSignIn(event)}><p>{t("Enter the code from your authenticator app to continue.")}</p><label>{t("Authenticator code")}<input inputMode="numeric" autoComplete="one-time-code" value={mfaGateCode} onChange={(event) => setMfaGateCode(event.target.value.replace(/\\D/g, "").slice(0,8))} /></label><button className="primary-button" disabled={mfaGateBusy || mfaGateCode.trim().length < 6}>{mfaGateBusy ? t("Verifying…") : t("Verify and continue")}</button></form> : <p>{t("Checking your sign-in assurance before loading account data.")}</p>}{mfaGateMessage && <p className="form-error" role="alert">{mfaGateMessage}<button type="button" className="text-button" onClick={() => {setMfaCheckedUserId(null);setMfaGateMessage("");setMfaCheckRetry((value) => value + 1);}}>{t("Retry security check")}</button></p>}<button type="button" className="secondary-button" onClick={() => void signOut()}>{t("Sign out")}</button></section></main>;
+  }
 
   return (
     <div className={theme === "dark" ? "app-shell theme-dark" : "app-shell"}>
@@ -1056,6 +1150,7 @@ function App() {
             {message && <p className="inline-message">{message}</p>}
             {localEntriesCount > 0 && <button className="secondary-button" onClick={() => void importLocalData()}>Import {localEntriesCount} local entr{localEntriesCount === 1 ? "y" : "ies"}</button>}
             <form className="profile-form" onSubmit={(event) => void saveProfile(event)}><label>{t("Username")}<input value={profileUsername} onChange={(event) => setProfileUsername(event.target.value)} maxLength={24} minLength={2} placeholder="Choose a username" required /></label><div className="profile-photo-field"><span className="profile-photo-label">Profile picture <span className="optional">{t("(optional)")}</span></span><div className="profile-photo-row">{(profileFilePreview || profileAvatarUrl) && <img className="profile-photo-preview" src={profileFilePreview || profileAvatarUrl} alt="Profile photo preview" />}<label className="photo-choose-button" htmlFor="profile-photo-input">{profileFile ? "Change photo" : "Choose photo"}</label><input id="profile-photo-input" className="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { const file = event.target.files?.[0]; event.currentTarget.value = ""; if (!file) return; if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { setProfileMessage("Choose a JPG, PNG, or WebP image."); return; } if (file.size > 15 * 1024 * 1024) { setProfileMessage("Choose an image smaller than 15 MB."); return; } setProfileMessage(""); setProfileEditorFile(file); }} /></div>{profileFile && <span className="profile-file-name">{t("Photo cropped and ready to save.")}</span>}</div>{profileMessage && <p className="inline-message">{profileMessage}</p>}<button className="secondary-button" type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></form>
+            <section className="account-data-actions mfa-settings"><h3>{t("Two-step sign-in")}</h3><p className="subheading">{t("Add an authenticator app as a second sign-in step. You will need it on phone and PC.")}</p>{!mfaFactors.length && !mfaEnrollment && <button className="secondary-button" disabled={mfaBusy} onClick={() => void startMfaEnrollment()}>{mfaBusy ? t("Setting up…") : t("Set up authenticator")}</button>}{mfaFactors.map((factor) => <div className="mfa-factor-row" key={factor.id}><span>{factor.friendlyName || t("Authenticator app")} · {t("Enabled")}</span><button className="secondary-button" disabled={mfaBusy} onClick={() => void removeMfaFactor(factor.id)}>{t("Remove authenticator")}</button></div>)}{mfaEnrollment && <div className="mfa-enrollment"><p>{t("Scan this QR code with an authenticator app, then enter its current code.")}</p><img src={mfaEnrollment.qrCode} alt={t("Authenticator setup QR code")} /><p><strong>{t("Setup key")}</strong> <code>{mfaEnrollment.secret}</code></p><label>{t("Authenticator code")}<input inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={(event) => setMfaCode(event.target.value.replace(/\\D/g, "").slice(0,8))} /></label><button className="primary-button" disabled={mfaBusy || mfaCode.trim().length < 6} onClick={() => void confirmMfaEnrollment()}>{mfaBusy ? t("Verifying…") : t("Verify and enable")}</button><button className="secondary-button" disabled={mfaBusy} onClick={() => {setMfaEnrollment(null);setMfaCode("");}}>{t("Cancel setup")}</button></div>}{mfaMessage && <p className="inline-message" role="status">{mfaMessage}</p>}</section>
             <section className="settings-blocked-members"><h3>{t("Blocked members")}</h3><p className="subheading">{t("Manage members you have blocked in the community.")}</p>{blockedMembersLoading && <p className="subheading">{t("Loading blocked members…")}</p>}{blockedMembersMessage && <p className="inline-message" role="status">{blockedMembersMessage}</p>}{!blockedMembersLoading && !blockedMembers.length && !blockedMembersMessage && <p className="subheading">{t("No blocked members.")}</p>}{blockedMembers.map((member) => <div className="blocked-member-setting" key={member.blocked_id}><span><strong>{member.username || t("Member")}</strong><small>{member.blocked_id}</small></span><button className="secondary-button" disabled={blockedMembersLoading} onClick={() => void unblockCommunityMember(member.blocked_id)}>{t("Unblock")}</button></div>)}</section>
             <div className="account-data-actions"><h3>{t("Your data")}</h3><button className="secondary-button" onClick={() => void exportAccountData()} disabled={exportingData}>{exportingData ? t("Preparing export…") : t("Download my data")}</button>{accountActionMessage && <p className="inline-message" role="status">{accountActionMessage}</p>}</div>
             <div className="account-data-actions account-delete-actions"><h3>{t("Delete account")}</h3><p className="subheading">{t("This permanently removes your account, training entries, routines, community content, and profile photo.")}</p>{!deleteConfirmOpen ? <button className="secondary-button" onClick={() => {setDeleteConfirmOpen(true);setAccountActionMessage("");}}>{t("Delete my account")}</button> : <div className="delete-confirm-panel"><label>{t("Type DELETE to confirm")}<input value={deleteConfirmText} onChange={(event) => setDeleteConfirmText(event.target.value)} autoComplete="off"/></label><button className="danger-button" disabled={deleteConfirmText !== "DELETE" || deletingAccount} onClick={() => void deleteAccountAndData()}>{deletingAccount ? t("Deleting…") : t("Permanently delete account")}</button><button className="secondary-button" onClick={() => {setDeleteConfirmOpen(false);setDeleteConfirmText("");}}>{t("Cancel")}</button></div>}</div>
