@@ -9,10 +9,13 @@ export function safeUserError(error: unknown, fallback: string): string {
 
   if (
     message.includes("pgrst205") ||
+    message.includes("pgrst204") ||
+    message.includes("42703") ||
     message.includes("schema cache") ||
     message.includes("could not find the table") ||
     /relation .* does not exist/.test(message) ||
-    /table .* does not exist/.test(message)
+    /table .* does not exist/.test(message) ||
+    /column .* does not exist/.test(message)
   ) {
     return "This feature’s Supabase database setup is missing or out of date. Apply its SQL migration in Supabase, then try again.";
   }
