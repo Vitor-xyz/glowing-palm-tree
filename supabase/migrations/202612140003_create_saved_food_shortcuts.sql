@@ -1,3 +1,5 @@
+begin;
+
 create table if not exists public.saved_food_shortcuts (
   user_id uuid not null references auth.users(id) on delete cascade,
   id text not null check (char_length(id) between 1 and 200),
@@ -18,6 +20,13 @@ create index if not exists saved_food_shortcuts_owner_updated_idx
 alter table public.saved_food_shortcuts enable row level security;
 revoke all on table public.saved_food_shortcuts from anon, authenticated;
 grant select, insert, update, delete on table public.saved_food_shortcuts to authenticated;
+
+-- Safe to rerun if a previous attempt already created some policies.
+drop policy if exists "Members read their saved food shortcuts" on public.saved_food_shortcuts;
+drop policy if exists "Members add their saved food shortcuts" on public.saved_food_shortcuts;
+drop policy if exists "Members update their saved food shortcuts" on public.saved_food_shortcuts;
+drop policy if exists "Members delete their saved food shortcuts" on public.saved_food_shortcuts;
+drop policy if exists "Require MFA for opted in saved food shortcuts" on public.saved_food_shortcuts;
 
 create policy "Members read their saved food shortcuts"
   on public.saved_food_shortcuts for select to authenticated using ((select auth.uid()) = user_id);
@@ -44,3 +53,5 @@ create policy "Require MFA for opted in saved food shortcuts"
     )
     or (select auth.jwt() ->> 'aal') = 'aal2'
   );
+
+commit;
