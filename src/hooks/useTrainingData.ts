@@ -168,7 +168,7 @@ export function useTrainingData() {
         .insert(entryToRow(entry, user.id))
         .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises,nutrient_data,food_source,food_fdc_id,exercise_logs")
         .single();
-      if (error) throw new Error(friendlyError(error));
+      if (error) throw new Error(error.message);
       setCloudEntries((current) => [...current, rowToEntry(data as TrainingEntryRow)]);
       setMessage("Saved to your account");
       return;
@@ -188,7 +188,7 @@ export function useTrainingData() {
       .from("training_entries")
       .insert(localEntries.map((entry) => entryToRow(entry, user.id)))
       .select("id,type,title,entry_date,entry_time,detail,duration_minutes,distance_km,calories,protein,carbs,fat,exercises,nutrient_data,food_source,food_fdc_id,exercise_logs");
-    if (error) throw new Error(friendlyError(error));
+    if (error) throw new Error(error.message);
     const imported = (data ?? []).map((row) => rowToEntry(row as TrainingEntryRow));
     setCloudEntries((current) => [...current, ...imported]);
     setLocalEntries([]);
@@ -199,7 +199,7 @@ export function useTrainingData() {
   async function deleteEntry(id: string) {
     if (supabase && user) {
       const { error } = await supabase.from("training_entries").delete().eq("id", id);
-      if (error) throw new Error(friendlyError(error));
+      if (error) throw new Error(error.message);
       setCloudEntries((current) => current.filter((entry) => entry.id !== id));
       return;
     }
