@@ -90,7 +90,7 @@ export function Community({ user, username, onSignIn, translate }: { user: User 
         client.from("community_bans").select("user_id,reason,created_at").eq("user_id", signedInUser.id).maybeSingle(),
       ]);
       if (!active) return;
-      if (postResult.error) { setMessage("Community could not load. Please try again."); setCommunityAccessReady(true); return; }
+      if (postResult.error) { setMessage(safeUserError(postResult.error, "Community could not load. Please try again.")); setCommunityAccessReady(true); return; }
       if (ownBanResult.error) { setBanControlsReady(false); setIsBanned(false); setBanReason(""); }
       else { setBanControlsReady(true); setIsBanned(Boolean(ownBanResult.data)); setBanReason(ownBanResult.data?.reason ?? ""); }
       setCommunityAccessReady(true);
