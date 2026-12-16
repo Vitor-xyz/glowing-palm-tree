@@ -9,6 +9,7 @@ export function safeUserError(error: unknown, fallback: string): string {
 
   if (
     message.includes("pgrst205") ||
+    message.includes("pgrst200") ||
     message.includes("pgrst204") ||
     message.includes("42703") ||
     message.includes("schema cache") ||
