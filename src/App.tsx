@@ -336,7 +336,7 @@ function App() {
       if (error) {
         setFoodShortcuts(cached.length ? cached : local);
         setFoodShortcutOwnerId(ownerId);
-        setMessage("Saved foods could not sync. Apply the saved foods migration in Supabase.");
+        setMessage(safeUserError(error, "Saved foods could not sync. Check your connection and Supabase setup."));
         return;
       }
       const cloud = (data ?? []).map((item) => ({ id: item.id as string, name: item.name as string, calories: Number(item.calories), protein: Number(item.protein), carbs: Number(item.carbs), fat: Number(item.fat), favorite: Boolean(item.favorite), source: item.source as FoodShortcut["source"] }));
@@ -358,7 +358,7 @@ function App() {
       try { localStorage.setItem("glowingPalmTree.foodShortcuts.v1." + user.id, JSON.stringify(foodShortcuts)); } catch { /* local storage unavailable */ }
       if (!foodShortcuts.length) return;
       void supabase.from("saved_food_shortcuts").upsert(foodShortcuts.map((item) => ({ user_id: user.id, ...item, updated_at: new Date().toISOString() })), { onConflict: "user_id,id" }).then(({ error }) => {
-        if (error) setMessage("Saved foods could not sync. Please try again.");
+        if (error) setMessage(safeUserError(error, "Saved foods could not sync. Check your connection and Supabase setup."));
       });
       return;
     }
