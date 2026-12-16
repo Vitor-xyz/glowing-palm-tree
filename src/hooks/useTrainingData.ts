@@ -27,7 +27,7 @@ async function fetchCloudEntries(userId: string): Promise<Entry[]> {
     .eq("user_id", userId)
     .order("entry_date", { ascending: false })
     .order("entry_time", { ascending: false });
-  if (error) throw new Error(friendlyError(error));
+  if (error) throw new Error(error.message);
   return (data ?? []).map((row) => rowToEntry(row as TrainingEntryRow));
 }
 
